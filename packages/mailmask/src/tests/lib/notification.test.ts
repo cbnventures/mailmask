@@ -6,6 +6,7 @@ import {
   buildEmailMessage,
   buildNotifierRequest,
   buildRefusalNotification,
+  buildTextRefusalNotification,
 } from '../../lib/notification.js';
 
 import type {
@@ -24,6 +25,10 @@ import type {
   Tests_Lib_Notification_BuildNotifierRequest_BuildsEveryServiceRequestInItsOfficialAPIShape_TelegramRequest,
   Tests_Lib_Notification_BuildNotifierRequest_BuildsEveryServiceRequestInItsOfficialAPIShape_WebhookRequest,
   Tests_Lib_Notification_BuildRefusalNotification_BuildsTheExactVersionedMailmaskPayload_Payload,
+  Tests_Lib_Notification_BuildRefusalNotification_MapsEachRefusalReasonToItsStableReasonCodeAndDescribesDrops_Payload,
+  Tests_Lib_Notification_BuildRefusalNotification_MapsEachRefusalReasonToItsStableReasonCodeAndDescribesDrops_ReasonCodes,
+  Tests_Lib_Notification_BuildTextRefusalNotification_BuildsTheTextPayloadAndMapsEachRefusalReasonToItsStableReasonCode_Payload,
+  Tests_Lib_Notification_BuildTextRefusalNotification_BuildsTheTextPayloadAndMapsEachRefusalReasonToItsStableReasonCode_ReasonCodes,
 } from '../../types/tests/lib/notification.test.d.ts';
 
 afterEach(() => {
@@ -64,6 +69,88 @@ describe('buildRefusalNotification', () => {
         reason: 'disabled',
       },
     });
+
+    return;
+  });
+
+  it('maps each refusal reason to its stable reason code and describes drops', () => {
+    const payload: Tests_Lib_Notification_BuildRefusalNotification_MapsEachRefusalReasonToItsStableReasonCodeAndDescribesDrops_Payload = buildRefusalNotification(
+      'shop@example.com',
+      'spam@bad.test',
+      'shop@example.com',
+      'Sender is blocked',
+      'drop',
+      Date.parse('2026-11-05T12:00:00.000Z'),
+    );
+    const reasonCodes: Tests_Lib_Notification_BuildRefusalNotification_MapsEachRefusalReasonToItsStableReasonCodeAndDescribesDrops_ReasonCodes = [
+      'Address has expired',
+      'Sender is not allowed',
+      'Address is misconfigured',
+      'Address is unknown',
+    ].map((reason) => buildRefusalNotification('shop@example.com', 'sender@shop.test', 'shop@example.com', reason, 'reject', 0)['details']['reason']);
+
+    expect(payload['message']).toBe('Mail to shop@example.com from spam@bad.test was dropped: Sender is blocked.');
+
+    expect(payload['details']['reason']).toBe('filtered');
+
+    expect(reasonCodes).toEqual([
+      'expired',
+      'filtered',
+      'misconfigured',
+      'refused',
+    ]);
+
+    return;
+  });
+
+  return;
+});
+
+/**
+ * Tests - Lib - Notification - Build Text Refusal Notification.
+ *
+ * @since 1.2.0
+ */
+describe('buildTextRefusalNotification', () => {
+  it('builds the text payload and maps each refusal reason to its stable reason code', () => {
+    const payload: Tests_Lib_Notification_BuildTextRefusalNotification_BuildsTheTextPayloadAndMapsEachRefusalReasonToItsStableReasonCode_Payload = buildTextRefusalNotification(
+      '+15550100100',
+      '+15550100200',
+      'Number is disabled',
+      Date.parse('2026-11-05T12:00:00.000Z'),
+    );
+    const reasonCodes: Tests_Lib_Notification_BuildTextRefusalNotification_BuildsTheTextPayloadAndMapsEachRefusalReasonToItsStableReasonCode_ReasonCodes = [
+      'Number has expired',
+      'Sender is blocked',
+      'Sender is not allowed',
+      'Number is misconfigured',
+      'Number is unknown',
+    ].map((reason) => buildTextRefusalNotification('+15550100100', '+15550100200', reason, 0)['details']['reason']);
+
+    expect(payload).toEqual({
+      version: 1,
+      app: 'mailmask',
+      event: 'message-refused',
+      title: 'Mailmask refused a text',
+      message: 'Text to +15550100100 from +15550100200 was dropped: Number is disabled.',
+      priority: 3,
+      tags: ['sms'],
+      occurredAt: '2026-11-05T12:00:00.000Z',
+      details: {
+        alias: '+15550100100',
+        envelopeSender: '+15550100200',
+        recipient: '+15550100100',
+        reason: 'disabled',
+      },
+    });
+
+    expect(reasonCodes).toEqual([
+      'expired',
+      'filtered',
+      'filtered',
+      'misconfigured',
+      'refused',
+    ]);
 
     return;
   });
