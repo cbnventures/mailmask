@@ -1,5 +1,11 @@
 # mailmask
 
+## 1.2.3 - 2026-12-12
+
+### UPDATED
+- Direct dependencies `zod` (4.6.7) and `glob` (15.0.3) for security updates.
+- Nova and Docusaurus preset to 0.62.1, refreshing GitHub publish workflow timeouts and documentation conventions.
+
 ## 1.2.2 - 2026-12-09
 
 ### UPDATED
