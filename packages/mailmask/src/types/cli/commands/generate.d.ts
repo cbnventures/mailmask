@@ -33,6 +33,8 @@ export type Cli_Commands_Generate_GenerateWranglerToml_EmailDestinations = Cli_C
 
 export type Cli_Commands_Generate_GenerateWranglerToml_SendFromAliases = boolean;
 
+export type Cli_Commands_Generate_GenerateWranglerToml_BaseDomain = string | undefined;
+
 export type Cli_Commands_Generate_GenerateWranglerToml_RealBundleDir = string;
 
 export type Cli_Commands_Generate_GenerateWranglerToml_WorkerEntryPath = string;

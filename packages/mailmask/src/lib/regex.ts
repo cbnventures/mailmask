@@ -30,6 +30,26 @@ const LIB_REGEX_ANGLE_ADDRESS = /<([^<>\s]+@[^<>\s]+)>/;
 const LIB_REGEX_BASE_DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
 /**
+ * Lib - Regex - Cloudflare Account ID.
+ *
+ * Matches a Cloudflare account ID, which is 32 hexadecimal characters. Used to
+ * check account IDs from the API and from CLOUDFLARE_ACCOUNT_ID before use.
+ *
+ * @since 1.3.0
+ */
+const LIB_REGEX_CLOUDFLARE_ACCOUNT_ID = /^[0-9a-fA-F]{32}$/;
+
+/**
+ * Lib - Regex - Control Character.
+ *
+ * Matches one C0 control (U+0000 to U+001F), DEL (U+007F), or C1 control
+ * (U+0080 to U+009F) character, which a terminal may act on when printed.
+ *
+ * @since 1.3.0
+ */
+const LIB_REGEX_CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
+
+/**
  * Lib - Regex - Country Code.
  *
  * Validates a two-letter ISO 3166-1 country code in capitals, the form Telnyx
@@ -50,6 +70,16 @@ const LIB_REGEX_COUNTRY_CODE = /^[A-Z]{2}$/;
 const LIB_REGEX_DESTINATION_NAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 /**
+ * Lib - Regex - DNS Label.
+ *
+ * Matches one DNS label (1 to 63 letters, digits, or inner hyphens). Used to
+ * check the workers.dev subdomain before it goes into a URL or a message.
+ *
+ * @since 1.3.0
+ */
+const LIB_REGEX_DNS_LABEL = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
+
+/**
  * Lib - Regex - Duration.
  *
  * Matches a relative duration such as "30m", "12h", "7d", or "4w"
@@ -68,6 +98,48 @@ const LIB_REGEX_DURATION = /^(\d+)([mhdw])$/;
  * @since 0.0.1
  */
 const LIB_REGEX_EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Lib - Regex - Env Key Line.
+ *
+ * Matches one trimmed KEY=value line of a .env file the way Nova's Bootstrap.loadEnv
+ * does, capturing the key and the raw value. Comment lines, "export KEY=value" lines,
+ * and lowercase keys never match.
+ *
+ * @since 1.3.0
+ */
+const LIB_REGEX_ENV_KEY_LINE = /^([A-Z_][A-Z0-9_]*)=([\s\S]*)$/;
+
+/**
+ * Lib - Regex - Env Temp File.
+ *
+ * Matches only the temporary file names that writeFileAtomically gives config.json
+ * and .env, plus the older "..env" name, so a sweep of leftovers never removes a file
+ * someone else made.
+ *
+ * @since 1.3.0
+ */
+const LIB_REGEX_ENV_TEMP_FILE = /^(?:\.config\.json|\.env|\.\.env)\.[0-9a-f]{12}\.tmp$/;
+
+/**
+ * Lib - Regex - Line Break.
+ *
+ * Splits file content on LF or CRLF line endings, so a .env saved on
+ * Windows reads the same as one saved anywhere else.
+ *
+ * @since 1.3.0
+ */
+const LIB_REGEX_LINE_BREAK = /\r?\n/;
+
+/**
+ * Lib - Regex - Node Env Key.
+ *
+ * Matches Node.js settings such as NODE_OPTIONS, which a worker .env is
+ * not allowed to set because they change how every Node.js process runs.
+ *
+ * @since 1.3.0
+ */
+const LIB_REGEX_NODE_ENV_KEY = /^NODE_/;
 
 /**
  * Lib - Regex - Phone Digits.
@@ -150,16 +222,6 @@ const LIB_REGEX_PHONE_WEBHOOK_PATH = /^\/phone\/([a-z0-9](?:[a-z0-9-]*[a-z0-9])?
 const LIB_REGEX_SENDER_PATTERN = /^(\*|[^\s@*]+)@[^\s@*]+\.[^\s@*]+$/;
 
 /**
- * Lib - Regex - Surrounding Quotes.
- *
- * Matches a single leading or trailing quote character so dotenv
- * values written as "token" or 'token' are read back unquoted.
- *
- * @since 0.0.1
- */
-const LIB_REGEX_SURROUNDING_QUOTES = /^["']|["']$/;
-
-/**
  * Lib - Regex - Worker Name.
  *
  * Validates a Cloudflare Worker script name: lowercase alphanumeric
@@ -173,10 +235,17 @@ export {
   LIB_REGEX_ALIAS_ADDRESS,
   LIB_REGEX_ANGLE_ADDRESS,
   LIB_REGEX_BASE_DOMAIN,
+  LIB_REGEX_CLOUDFLARE_ACCOUNT_ID,
+  LIB_REGEX_CONTROL_CHARACTER,
   LIB_REGEX_COUNTRY_CODE,
   LIB_REGEX_DESTINATION_NAME,
+  LIB_REGEX_DNS_LABEL,
   LIB_REGEX_DURATION,
   LIB_REGEX_EMAIL_ADDRESS,
+  LIB_REGEX_ENV_KEY_LINE,
+  LIB_REGEX_ENV_TEMP_FILE,
+  LIB_REGEX_LINE_BREAK,
+  LIB_REGEX_NODE_ENV_KEY,
   LIB_REGEX_PHONE_DIGITS,
   LIB_REGEX_PHONE_MEDIA_KEY,
   LIB_REGEX_PHONE_NUMBER,
@@ -185,6 +254,5 @@ export {
   LIB_REGEX_PHONE_SENDER_PATTERN,
   LIB_REGEX_PHONE_WEBHOOK_PATH,
   LIB_REGEX_SENDER_PATTERN,
-  LIB_REGEX_SURROUNDING_QUOTES,
   LIB_REGEX_WORKER_NAME,
 };

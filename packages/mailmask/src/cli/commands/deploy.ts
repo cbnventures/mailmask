@@ -1,25 +1,29 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
-import { Bootstrap, Logger } from '@cbnventures/nova/toolkit';
+import { Logger } from '@cbnventures/nova/toolkit';
 import chalk from 'chalk';
 import prompts from 'prompts';
 
 import { Runner as CloudflareAdapter } from '../../lib/cloudflare.js';
-import { APP_NAME } from '../../lib/item.js';
 import { Runner as PublicDnsAdapter } from '../../lib/public-dns.js';
-import { LIB_REGEX_SURROUNDING_QUOTES } from '../../lib/regex.js';
+import { LIB_REGEX_CLOUDFLARE_ACCOUNT_ID, LIB_REGEX_CONTROL_CHARACTER } from '../../lib/regex.js';
+import { formatAliasAddress, formatAliasIdentifier, NO_CUSTOM_DOMAIN_ALIAS_NOTICE } from '../menu/formatters.js';
 import { describeAliasStatus, listAliases } from './alias.js';
+import { loadEnvForConfig, readEnvValue, writeFileAtomically } from './config-io.js';
 import { listDestinations } from './destination.js';
 import { generateWranglerToml, getWranglerTomlPath } from './generate.js';
 import { listNotifiers } from './notifier.js';
 import { describePhoneAliasStatus, listPhoneAliases } from './phone-alias.js';
 import { connectPhoneProviders, listPhoneProviders } from './phone-provider.js';
-import { getSettings } from './settings.js';
+import { getBaseDomain, getSettings } from './settings.js';
 import { validateConfig } from './validate.js';
 
 import type {
+  Cli_Commands_Deploy_ApplyRoutingRules_Aliases,
+  Cli_Commands_Deploy_ApplyRoutingRules_AliasLabels,
   Cli_Commands_Deploy_ApplyRoutingRules_BaseDomain,
+  Cli_Commands_Deploy_ApplyRoutingRules_DomainSuffix,
   Cli_Commands_Deploy_ApplyRoutingRules_Plan,
   Cli_Commands_Deploy_ApplyRoutingRules_Returns,
   Cli_Commands_Deploy_ApplyRoutingRules_Token,
@@ -32,6 +36,7 @@ import type {
   Cli_Commands_Deploy_AttachCustomDomains_Token,
   Cli_Commands_Deploy_AttachCustomDomains_WorkerName,
   Cli_Commands_Deploy_AttachCustomDomains_ZoneId,
+  Cli_Commands_Deploy_BuildDeployWarnings_BaseDomain,
   Cli_Commands_Deploy_BuildDeployWarnings_EmailSendingReady,
   Cli_Commands_Deploy_BuildDeployWarnings_HasPhoneAliases,
   Cli_Commands_Deploy_BuildDeployWarnings_HasPlivo,
@@ -43,11 +48,20 @@ import type {
   Cli_Commands_Deploy_BuildRoutingRuleName_Address,
   Cli_Commands_Deploy_BuildRoutingRuleName_Returns,
   Cli_Commands_Deploy_BuildRoutingRuleName_WorkerName,
+  Cli_Commands_Deploy_BuildWorkersDevWarnings_HasAliases,
+  Cli_Commands_Deploy_BuildWorkersDevWarnings_HasEmailNotifiers,
+  Cli_Commands_Deploy_BuildWorkersDevWarnings_HasPhoneAliases,
+  Cli_Commands_Deploy_BuildWorkersDevWarnings_HasPlivo,
+  Cli_Commands_Deploy_BuildWorkersDevWarnings_Returns,
+  Cli_Commands_Deploy_BuildWorkersDevWarnings_Settings,
   Cli_Commands_Deploy_CheckEmailSendingRecords_BaseDomain,
   Cli_Commands_Deploy_CheckEmailSendingRecords_PendingRecords,
   Cli_Commands_Deploy_CheckEmailSendingRecords_Records,
   Cli_Commands_Deploy_CheckEmailSendingRecords_Returns,
   Cli_Commands_Deploy_Deploy_AccountId,
+  Cli_Commands_Deploy_Deploy_ActiveConfigDir,
+  Cli_Commands_Deploy_Deploy_Aliases,
+  Cli_Commands_Deploy_Deploy_BaseDomain,
   Cli_Commands_Deploy_Deploy_ConfigPath,
   Cli_Commands_Deploy_Deploy_ConnectedProviders,
   Cli_Commands_Deploy_Deploy_EmailSendingReady,
@@ -64,6 +78,19 @@ import type {
   Cli_Commands_Deploy_Deploy_WorkersPlan,
   Cli_Commands_Deploy_Deploy_WranglerTomlPath,
   Cli_Commands_Deploy_Deploy_ZoneInfo,
+  Cli_Commands_Deploy_DeployToWorkersDev_AccountId,
+  Cli_Commands_Deploy_DeployToWorkersDev_ActiveConfigDir,
+  Cli_Commands_Deploy_DeployToWorkersDev_ConfigPath,
+  Cli_Commands_Deploy_DeployToWorkersDev_ConnectedProviders,
+  Cli_Commands_Deploy_DeployToWorkersDev_Interactive,
+  Cli_Commands_Deploy_DeployToWorkersDev_Returns,
+  Cli_Commands_Deploy_DeployToWorkersDev_Settings,
+  Cli_Commands_Deploy_DeployToWorkersDev_Token,
+  Cli_Commands_Deploy_DeployToWorkersDev_Warnings,
+  Cli_Commands_Deploy_DeployToWorkersDev_WorkersDevUrl,
+  Cli_Commands_Deploy_DeployToWorkersDev_WranglerTomlPath,
+  Cli_Commands_Deploy_DescribeMissingWorkersSubdomain_AccountId,
+  Cli_Commands_Deploy_DescribeMissingWorkersSubdomain_Returns,
   Cli_Commands_Deploy_EnableSubaddressing_Returns,
   Cli_Commands_Deploy_EnableSubaddressing_Routing,
   Cli_Commands_Deploy_EnableSubaddressing_Token,
@@ -71,7 +98,10 @@ import type {
   Cli_Commands_Deploy_EnsureDestinationAddresses_AccountId,
   Cli_Commands_Deploy_EnsureDestinationAddresses_ConfigPath,
   Cli_Commands_Deploy_EnsureDestinationAddresses_DestinationEmails,
+  Cli_Commands_Deploy_EnsureDestinationAddresses_DestinationName,
+  Cli_Commands_Deploy_EnsureDestinationAddresses_DestinationNames,
   Cli_Commands_Deploy_EnsureDestinationAddresses_Destinations,
+  Cli_Commands_Deploy_EnsureDestinationAddresses_DisplayLabel,
   Cli_Commands_Deploy_EnsureDestinationAddresses_EmailNotifierEmails,
   Cli_Commands_Deploy_EnsureDestinationAddresses_Emails,
   Cli_Commands_Deploy_EnsureDestinationAddresses_Existing,
@@ -86,17 +116,19 @@ import type {
   Cli_Commands_Deploy_EnsureEmailRoutingEnabled_Token,
   Cli_Commands_Deploy_EnsureEmailRoutingEnabled_ZoneId,
   Cli_Commands_Deploy_EnsureEmailRoutingEnabled_ZoneName,
+  Cli_Commands_Deploy_GetWorkersDevUrl_AccountId,
+  Cli_Commands_Deploy_GetWorkersDevUrl_Returns,
+  Cli_Commands_Deploy_GetWorkersDevUrl_Subdomain,
+  Cli_Commands_Deploy_GetWorkersDevUrl_Token,
+  Cli_Commands_Deploy_GetWorkersDevUrl_WorkerName,
   Cli_Commands_Deploy_GetZoneInfo_BaseDomain,
   Cli_Commands_Deploy_GetZoneInfo_Candidates,
   Cli_Commands_Deploy_GetZoneInfo_Parts,
   Cli_Commands_Deploy_GetZoneInfo_Returns,
   Cli_Commands_Deploy_GetZoneInfo_Token,
   Cli_Commands_Deploy_GetZoneInfo_Zone,
-  Cli_Commands_Deploy_LoadEnvToken_Content,
-  Cli_Commands_Deploy_LoadEnvToken_EnvValue,
-  Cli_Commands_Deploy_LoadEnvToken_Match,
+  Cli_Commands_Deploy_LoadEnvToken_ActiveConfigDir,
   Cli_Commands_Deploy_LoadEnvToken_Returns,
-  Cli_Commands_Deploy_LoadEnvToken_Value,
   Cli_Commands_Deploy_PlanCustomDomains_AccountId,
   Cli_Commands_Deploy_PlanCustomDomains_BaseDomain,
   Cli_Commands_Deploy_PlanCustomDomains_Conflicts,
@@ -128,9 +160,12 @@ import type {
   Cli_Commands_Deploy_PlanRoutingRules_ZoneId,
   Cli_Commands_Deploy_PrintAliasSummary_Aliases,
   Cli_Commands_Deploy_PrintAliasSummary_ConfigPath,
+  Cli_Commands_Deploy_PrintAliasSummary_LabelSuffix,
   Cli_Commands_Deploy_PrintAliasSummary_Now,
   Cli_Commands_Deploy_PrintAliasSummary_PhoneAliases,
+  Cli_Commands_Deploy_PrintAliasSummary_PhoneLabelSuffix,
   Cli_Commands_Deploy_PrintAliasSummary_PhoneStatus,
+  Cli_Commands_Deploy_PrintAliasSummary_PhoneStatusDescription,
   Cli_Commands_Deploy_PrintAliasSummary_Returns,
   Cli_Commands_Deploy_PrintAliasSummary_Settings,
   Cli_Commands_Deploy_PrintAliasSummary_Status,
@@ -141,6 +176,7 @@ import type {
   Cli_Commands_Deploy_PrintDeployWarnings_Returns,
   Cli_Commands_Deploy_PrintDeployWarnings_Warnings,
   Cli_Commands_Deploy_PrintDeployWarnings_WorkersPlan,
+  Cli_Commands_Deploy_PromptForApiToken_ActiveConfigDir,
   Cli_Commands_Deploy_PromptForApiToken_PromptResult,
   Cli_Commands_Deploy_PromptForApiToken_Returns,
   Cli_Commands_Deploy_PromptForApiToken_Token,
@@ -149,13 +185,39 @@ import type {
   Cli_Commands_Deploy_ReleaseCatchAll_Token,
   Cli_Commands_Deploy_ReleaseCatchAll_WorkerName,
   Cli_Commands_Deploy_ReleaseCatchAll_ZoneId,
+  Cli_Commands_Deploy_RemoveControlCharacters_Returns,
+  Cli_Commands_Deploy_RemoveControlCharacters_Text,
+  Cli_Commands_Deploy_ResolveAccountId_Accounts,
+  Cli_Commands_Deploy_ResolveAccountId_ActiveConfigDir,
+  Cli_Commands_Deploy_ResolveAccountId_ConfiguredAccount,
+  Cli_Commands_Deploy_ResolveAccountId_ConfiguredAccountId,
+  Cli_Commands_Deploy_ResolveAccountId_EnvPath,
+  Cli_Commands_Deploy_ResolveAccountId_Interactive,
+  Cli_Commands_Deploy_ResolveAccountId_OnlyAccount,
+  Cli_Commands_Deploy_ResolveAccountId_PromptResult,
+  Cli_Commands_Deploy_ResolveAccountId_Returns,
+  Cli_Commands_Deploy_ResolveAccountId_Token,
+  Cli_Commands_Deploy_ResolveApiToken_ActiveConfigDir,
   Cli_Commands_Deploy_ResolveApiToken_EnvToken,
   Cli_Commands_Deploy_ResolveApiToken_Interactive,
   Cli_Commands_Deploy_ResolveApiToken_Returns,
-  Cli_Commands_Deploy_SaveEnvToken_Content,
-  Cli_Commands_Deploy_SaveEnvToken_Regex,
+  Cli_Commands_Deploy_ResolveWorkerUrl_AccountId,
+  Cli_Commands_Deploy_ResolveWorkerUrl_ActiveConfigDir,
+  Cli_Commands_Deploy_ResolveWorkerUrl_BaseDomain,
+  Cli_Commands_Deploy_ResolveWorkerUrl_ConfigPath,
+  Cli_Commands_Deploy_ResolveWorkerUrl_Interactive,
+  Cli_Commands_Deploy_ResolveWorkerUrl_Returns,
+  Cli_Commands_Deploy_ResolveWorkerUrl_Settings,
+  Cli_Commands_Deploy_ResolveWorkerUrl_Token,
+  Cli_Commands_Deploy_ResolveWorkerUrl_WorkersDevUrl,
+  Cli_Commands_Deploy_SaveEnvToken_EnvPath,
+  Cli_Commands_Deploy_SaveEnvToken_Lines,
+  Cli_Commands_Deploy_SaveEnvToken_NextLines,
+  Cli_Commands_Deploy_SaveEnvToken_Prefix,
   Cli_Commands_Deploy_SaveEnvToken_Returns,
+  Cli_Commands_Deploy_SaveEnvToken_TargetDir,
   Cli_Commands_Deploy_SaveEnvToken_Token,
+  Cli_Commands_Deploy_SaveEnvToken_Updated,
   Cli_Commands_Deploy_SetUpEmailSending_BaseDomain,
   Cli_Commands_Deploy_SetUpEmailSending_ErrorMessage,
   Cli_Commands_Deploy_SetUpEmailSending_Returns,
@@ -172,27 +234,12 @@ import type {
   Cli_Commands_Deploy_VerifyPermissions_Returns,
   Cli_Commands_Deploy_VerifyPermissions_Token,
   Cli_Commands_Deploy_VerifyPermissions_ZoneId,
+  Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_AccountId,
+  Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Hostnames,
+  Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Returns,
+  Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Token,
+  Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_WorkerName,
 } from '../../types/cli/commands/deploy.d.ts';
-
-/**
- * CLI - Commands - Deploy - Config Dir.
- *
- * Absolute path to the per-user configuration directory that
- * stores the persisted Cloudflare API token and related files.
- *
- * @since 0.0.1
- */
-const configDir = Bootstrap.getConfigDir(APP_NAME);
-
-/**
- * CLI - Commands - Deploy - Env File Path.
- *
- * Absolute path to the dotenv file inside the configuration
- * directory where the Cloudflare API token is written.
- *
- * @since 0.0.1
- */
-const envFilePath = resolve(configDir, '.env');
 
 /**
  * CLI - Commands - Deploy - Env Token Key.
@@ -203,6 +250,36 @@ const envFilePath = resolve(configDir, '.env');
  * @since 0.0.1
  */
 const ENV_TOKEN_KEY = 'CLOUDFLARE_API_TOKEN';
+
+/**
+ * CLI - Commands - Deploy - Env Account ID Key.
+ *
+ * Environment variable that picks the Cloudflare account for a workers.dev deploy
+ * when the API token can reach more than one account.
+ *
+ * @since 1.3.0
+ */
+const ENV_ACCOUNT_ID_KEY = 'CLOUDFLARE_ACCOUNT_ID';
+
+/**
+ * CLI - Commands - Deploy - No Workers Subdomain Message.
+ *
+ * Starts the error for an account without a workers.dev subdomain; the dashboard
+ * link and "then run deploy again." follow it.
+ *
+ * @since 1.3.0
+ */
+const NO_WORKERS_SUBDOMAIN_MESSAGE = 'This Cloudflare account has no workers.dev subdomain yet, so the Worker would have no public address. Register one at';
+
+/**
+ * CLI - Commands - Deploy - Permissions Failed Heading.
+ *
+ * Heads the list of permission groups the API token can't read, the same wording
+ * every Nova Cloudflare Worker uses.
+ *
+ * @since 1.3.0
+ */
+const PERMISSIONS_FAILED_HEADING = 'Cloudflare API token needs these permissions:';
 
 /**
  * CLI - Commands - Deploy - Routing Rule Name Prefix.
@@ -249,12 +326,14 @@ const ROUTING_RULE_ADDRESS_LIMIT = 90;
  * @since 1.2.0
  */
 async function deploy(configPath: Cli_Commands_Deploy_Deploy_ConfigPath, interactive: Cli_Commands_Deploy_Deploy_Interactive = false): Cli_Commands_Deploy_Deploy_Returns {
+  const activeConfigDir: Cli_Commands_Deploy_Deploy_ActiveConfigDir = dirname(resolve(configPath));
+
+  loadEnvForConfig(activeConfigDir);
+
   // Step 1: Resolve API token.
   Logger.info('Checking authentication...');
 
-  const token: Cli_Commands_Deploy_Deploy_Token = await resolveApiToken(interactive);
-
-  Reflect.set(process.env, ENV_TOKEN_KEY, token);
+  const token: Cli_Commands_Deploy_Deploy_Token = await resolveApiToken(activeConfigDir, interactive);
 
   Logger.info('Authenticated.');
 
@@ -277,27 +356,35 @@ async function deploy(configPath: Cli_Commands_Deploy_Deploy_ConfigPath, interac
 
   Logger.info('Config is valid.');
 
-  // Step 3: Locate the zone and verify permissions.
+  // Step 3: Locate the zone and verify permissions, or deploy to workers.dev when there is no custom domain.
   const settings: Cli_Commands_Deploy_Deploy_Settings = getSettings(configPath);
+  const baseDomain: Cli_Commands_Deploy_Deploy_BaseDomain = getBaseDomain(settings);
+
+  if (baseDomain === undefined) {
+    await deployToWorkersDev(configPath, activeConfigDir, token, interactive);
+
+    return;
+  }
 
   Logger.info('Verifying API token permissions...');
 
-  const zoneInfo: Cli_Commands_Deploy_Deploy_ZoneInfo = await getZoneInfo(token, settings['base_domain']);
+  const zoneInfo: Cli_Commands_Deploy_Deploy_ZoneInfo = await getZoneInfo(token, baseDomain);
   const accountId: Cli_Commands_Deploy_Deploy_AccountId = await verifyPermissions(token, zoneInfo['zoneId'], zoneInfo['accountId'], interactive, settings['send_from_aliases'] === true);
 
   Logger.info('Permissions verified.');
 
   // Step 4: Make sure Email Routing receives mail for the base domain.
-  const routing: Cli_Commands_Deploy_Deploy_Routing = await ensureEmailRoutingEnabled(token, zoneInfo['zoneId'], zoneInfo['zoneName'], settings['base_domain']);
+  const routing: Cli_Commands_Deploy_Deploy_Routing = await ensureEmailRoutingEnabled(token, zoneInfo['zoneId'], zoneInfo['zoneName'], baseDomain);
 
   // Step 5: Check the custom domains and routing rules before anything changes on Cloudflare.
   Logger.info('Checking custom domains...');
 
-  const missingHostnames: Cli_Commands_Deploy_Deploy_MissingHostnames = await planCustomDomains(token, accountId, zoneInfo['zoneId'], settings['worker_name'], settings['base_domain']);
+  const missingHostnames: Cli_Commands_Deploy_Deploy_MissingHostnames = await planCustomDomains(token, accountId, zoneInfo['zoneId'], settings['worker_name'], baseDomain);
 
   Logger.info('Checking routing rules...');
 
-  const routingPlan: Cli_Commands_Deploy_Deploy_RoutingPlan = await planRoutingRules(token, zoneInfo['zoneId'], settings['worker_name'], settings['base_domain'], listAliases(configPath));
+  const aliases: Cli_Commands_Deploy_Deploy_Aliases = listAliases(configPath);
+  const routingPlan: Cli_Commands_Deploy_Deploy_RoutingPlan = await planRoutingRules(token, zoneInfo['zoneId'], settings['worker_name'], baseDomain, aliases);
 
   // Step 6: Register destination addresses.
   Logger.info('Checking destination addresses...');
@@ -316,7 +403,7 @@ async function deploy(configPath: Cli_Commands_Deploy_Deploy_ConfigPath, interac
   // Step 8: Deploy worker.
   Logger.info('Deploying worker...');
 
-  CloudflareAdapter.deployWorker(wranglerTomlPath);
+  CloudflareAdapter.deployWorker(wranglerTomlPath, token);
 
   Logger.info('Worker deployed.');
 
@@ -329,7 +416,7 @@ async function deploy(configPath: Cli_Commands_Deploy_Deploy_ConfigPath, interac
   }
 
   // Step 11: Send each enabled alias to the Worker, then hand back a catch-all from 1.0.0.
-  await applyRoutingRules(token, zoneInfo['zoneId'], settings['worker_name'], settings['base_domain'], routingPlan);
+  await applyRoutingRules(token, zoneInfo['zoneId'], settings['worker_name'], baseDomain, routingPlan, aliases);
 
   await releaseCatchAll(token, zoneInfo['zoneId'], settings['worker_name']);
 
@@ -339,11 +426,11 @@ async function deploy(configPath: Cli_Commands_Deploy_Deploy_ConfigPath, interac
   let workersPlan: Cli_Commands_Deploy_Deploy_WorkersPlan = 'paid';
 
   if (settings['send_from_aliases'] === true) {
-    const sendingRecords: Cli_Commands_Deploy_Deploy_SendingRecords = await setUpEmailSending(token, zoneInfo['zoneId'], zoneInfo['zoneName'], settings['base_domain']);
+    const sendingRecords: Cli_Commands_Deploy_Deploy_SendingRecords = await setUpEmailSending(token, zoneInfo['zoneId'], zoneInfo['zoneName'], baseDomain);
 
     if (sendingRecords !== undefined) {
       emailSendingReady = true;
-      pendingRecords = await checkEmailSendingRecords(settings['base_domain'], sendingRecords);
+      pendingRecords = await checkEmailSendingRecords(baseDomain, sendingRecords);
     }
 
     workersPlan = await CloudflareAdapter.getWorkersPlan(token, accountId);
@@ -353,7 +440,7 @@ async function deploy(configPath: Cli_Commands_Deploy_Deploy_ConfigPath, interac
   if (listPhoneAliases(configPath).length > 0) {
     Logger.info('Connecting phone numbers...');
 
-    const connectedProviders: Cli_Commands_Deploy_Deploy_ConnectedProviders = await connectPhoneProviders(configPath, `https://${settings['base_domain']}`);
+    const connectedProviders: Cli_Commands_Deploy_Deploy_ConnectedProviders = await connectPhoneProviders(configPath, await resolveWorkerUrl(configPath, interactive));
 
     Logger.info(`Phone numbers on ${connectedProviders.join(', ')} now send texts to the Worker.`);
   }
@@ -369,19 +456,300 @@ async function deploy(configPath: Cli_Commands_Deploy_Deploy_ConfigPath, interac
 }
 
 /**
+ * CLI - Commands - Deploy - To Workers Dev.
+ *
+ * Deploys a Worker that has no custom domain to its free workers.dev address. No
+ * zone exists, so Email Routing, destinations, and custom domains are skipped,
+ * and phone alias webhooks point at the workers.dev address instead.
+ *
+ * @param {Cli_Commands_Deploy_DeployToWorkersDev_ConfigPath}      configPath      - Config path.
+ * @param {Cli_Commands_Deploy_DeployToWorkersDev_ActiveConfigDir} activeConfigDir - Active config dir.
+ * @param {Cli_Commands_Deploy_DeployToWorkersDev_Token}           token           - Token.
+ * @param {Cli_Commands_Deploy_DeployToWorkersDev_Interactive}     interactive     - Interactive.
+ *
+ * @returns {Cli_Commands_Deploy_DeployToWorkersDev_Returns}
+ *
+ * @since 1.3.0
+ */
+async function deployToWorkersDev(configPath: Cli_Commands_Deploy_DeployToWorkersDev_ConfigPath, activeConfigDir: Cli_Commands_Deploy_DeployToWorkersDev_ActiveConfigDir, token: Cli_Commands_Deploy_DeployToWorkersDev_Token, interactive: Cli_Commands_Deploy_DeployToWorkersDev_Interactive): Cli_Commands_Deploy_DeployToWorkersDev_Returns {
+  const settings: Cli_Commands_Deploy_DeployToWorkersDev_Settings = getSettings(configPath);
+
+  Logger.info('No base domain is set, so the Worker deploys to its free workers.dev address.');
+
+  // Step 1: Find the account and verify the token can deploy Workers there.
+  Logger.info('Verifying API token permissions...');
+
+  const accountId: Cli_Commands_Deploy_DeployToWorkersDev_AccountId = await resolveAccountId(token, activeConfigDir, interactive);
+
+  if (accountId === undefined) {
+    throw new Error('Deploy cancelled. Pick the Cloudflare account to deploy to and try again.');
+  }
+
+  await verifyPermissions(token, undefined, accountId, interactive, false);
+
+  Logger.info('Permissions verified.');
+
+  // Step 2: Wrangler only checks the subdomain after uploading, so stop here first when there is none.
+  Logger.info('Looking up the workers.dev subdomain...');
+
+  const workersDevUrl: Cli_Commands_Deploy_DeployToWorkersDev_WorkersDevUrl = await getWorkersDevUrl(token, accountId, settings['worker_name']);
+
+  if (workersDevUrl === undefined) {
+    throw new Error(describeMissingWorkersSubdomain(accountId));
+  }
+
+  // Step 3: Generate wrangler.toml with the workers.dev address turned on.
+  Logger.info('Generating wrangler.toml...');
+
+  const wranglerTomlPath: Cli_Commands_Deploy_DeployToWorkersDev_WranglerTomlPath = getWranglerTomlPath(configPath);
+
+  generateWranglerToml(configPath, wranglerTomlPath, accountId);
+
+  Logger.info(`Generated "wrangler.toml" at "${wranglerTomlPath}".`);
+
+  // Step 4: Deploy worker.
+  Logger.info('Deploying worker...');
+
+  CloudflareAdapter.deployWorker(wranglerTomlPath, token);
+
+  Logger.info('Worker deployed.');
+
+  Logger.info(`Worker URL: ${workersDevUrl}`);
+
+  await warnAboutLeftoverCustomDomains(token, accountId, settings['worker_name']);
+
+  // Step 5: Point every phone alias number at the Worker's webhook routes on workers.dev.
+  if (listPhoneAliases(configPath).length > 0) {
+    Logger.info('Connecting phone numbers...');
+
+    const connectedProviders: Cli_Commands_Deploy_DeployToWorkersDev_ConnectedProviders = await connectPhoneProviders(configPath, workersDevUrl);
+
+    Logger.info(`Phone numbers on ${connectedProviders.join(', ')} now send texts to the Worker.`);
+  }
+
+  // Step 6: Print alias summary and what needs a custom domain.
+  printAliasSummary(configPath);
+
+  const warnings: Cli_Commands_Deploy_DeployToWorkersDev_Warnings = buildWorkersDevWarnings(settings, listAliases(configPath).length > 0, listNotifiers(configPath).some((notifier) => notifier['type'] === 'email'), listPhoneAliases(configPath).length > 0, listPhoneProviders(configPath).some((phoneProvider) => phoneProvider['type'] === 'plivo'));
+
+  for (const warning of warnings) {
+    Logger.warn(warning);
+  }
+
+  Logger.info('Deploy complete.');
+
+  return;
+}
+
+/**
+ * CLI - Commands - Deploy - Warn About Leftover Custom Domains.
+ *
+ * Names the custom domains still attached to this Worker from an earlier deploy with
+ * a base domain, since switching to workers.dev leaves them and their routing rules.
+ *
+ * @param {Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Token}      token      - Token.
+ * @param {Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_AccountId}  accountId  - Account id.
+ * @param {Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_WorkerName} workerName - Worker name.
+ *
+ * @returns {Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Returns}
+ *
+ * @since 1.3.0
+ */
+async function warnAboutLeftoverCustomDomains(token: Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Token, accountId: Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_AccountId, workerName: Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_WorkerName): Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Returns {
+  let hostnames: Cli_Commands_Deploy_WarnAboutLeftoverCustomDomains_Hostnames = [];
+
+  // Only a hint, so a lookup the token can't make is skipped.
+  try {
+    hostnames = (await CloudflareAdapter.listWorkerDomains(token, accountId, undefined)).filter((domain) => domain['workerName'] === workerName).map((domain) => domain['hostname']);
+  } catch {
+    return;
+  }
+
+  if (hostnames.length > 0) {
+    Logger.warn(`These custom domains from an earlier deploy with a base domain still point at this Worker: ${hostnames.join(', ')}. Remove them under the Worker's Domains & Routes in the Cloudflare dashboard, and remove its "${ROUTING_RULE_NAME_PREFIX}${workerName}:" rules in Email Routing, unless you plan to set the base domain again.`);
+  }
+
+  return;
+}
+
+/**
+ * CLI - Commands - Deploy - Resolve Account ID.
+ *
+ * Finds the account for a deploy without a zone: CLOUDFLARE_ACCOUNT_ID (the worker's
+ * .env, then the shell) when the token reaches it, else the only account, else the
+ * user's pick. Undefined means the user cancelled.
+ *
+ * @param {Cli_Commands_Deploy_ResolveAccountId_Token}           token           - Token.
+ * @param {Cli_Commands_Deploy_ResolveAccountId_ActiveConfigDir} activeConfigDir - Active config dir.
+ * @param {Cli_Commands_Deploy_ResolveAccountId_Interactive}     interactive     - Interactive.
+ *
+ * @returns {Cli_Commands_Deploy_ResolveAccountId_Returns}
+ *
+ * @since 1.3.0
+ */
+async function resolveAccountId(token: Cli_Commands_Deploy_ResolveAccountId_Token, activeConfigDir: Cli_Commands_Deploy_ResolveAccountId_ActiveConfigDir, interactive: Cli_Commands_Deploy_ResolveAccountId_Interactive): Cli_Commands_Deploy_ResolveAccountId_Returns {
+  const accounts: Cli_Commands_Deploy_ResolveAccountId_Accounts = await CloudflareAdapter.listAccounts(token);
+  const envPath: Cli_Commands_Deploy_ResolveAccountId_EnvPath = join(activeConfigDir, '.env');
+
+  if (accounts.length === 0) {
+    throw new Error('This API token can\'t reach any Cloudflare account. Give it access to the account that should run the Worker at https://dash.cloudflare.com/profile/api-tokens, or for an account API token under Manage account > Account API tokens in the Cloudflare dashboard.');
+  }
+
+  const configuredAccountId: Cli_Commands_Deploy_ResolveAccountId_ConfiguredAccountId = readEnvValue(ENV_ACCOUNT_ID_KEY, activeConfigDir);
+
+  // A configured account wins, but a malformed value is never echoed and an unknown one shows only its last 4 characters.
+  if (configuredAccountId !== undefined) {
+    if (LIB_REGEX_CLOUDFLARE_ACCOUNT_ID.test(configuredAccountId) === false) {
+      throw new Error(`CLOUDFLARE_ACCOUNT_ID is not a valid account ID. An account ID is 32 characters long and uses only 0-9 and a-f. Check it in "${envPath}" or the shell.`);
+    }
+
+    const configuredAccount: Cli_Commands_Deploy_ResolveAccountId_ConfiguredAccount = accounts.find((account) => account['id'].toLowerCase() === configuredAccountId.toLowerCase());
+
+    if (configuredAccount === undefined) {
+      throw new Error(`CLOUDFLARE_ACCOUNT_ID ending in "${configuredAccountId.slice(-4)}" is not an account this API token can reach. Check it in "${envPath}" or the shell.`);
+    }
+
+    return configuredAccount['id'];
+  }
+
+  const onlyAccount: Cli_Commands_Deploy_ResolveAccountId_OnlyAccount = (accounts.length === 1) ? accounts[0] : undefined;
+
+  if (onlyAccount !== undefined) {
+    return onlyAccount['id'];
+  }
+
+  if (interactive === false) {
+    throw new Error(`This API token can reach more than one Cloudflare account. Add CLOUDFLARE_ACCOUNT_ID=<id> to "${envPath}", or deploy from the npx mailmask menu to pick one. Accounts: ${accounts.map((account) => `${account['id']} (${removeControlCharacters(account['name'])})`).join(', ')}.`);
+  }
+
+  const promptResult: Cli_Commands_Deploy_ResolveAccountId_PromptResult = await prompts({
+    type: 'select',
+    name: 'accountId',
+    message: 'Which Cloudflare account should run this Worker?',
+    choices: accounts.map((account) => ({
+      title: `${removeControlCharacters(account['name'])} (${account['id']})`,
+      value: account['id'],
+    })),
+  });
+
+  if (typeof promptResult['accountId'] !== 'string') {
+    return undefined;
+  }
+
+  Logger.info(`Set ${ENV_ACCOUNT_ID_KEY}=${promptResult['accountId']} in "${envPath}" to skip this question next time.`);
+
+  return promptResult['accountId'];
+}
+
+/**
+ * CLI - Commands - Deploy - Remove Control Characters.
+ *
+ * Drops C0, DEL, and C1 control characters (such as terminal escape codes) from
+ * text that comes from the Cloudflare API before it is shown.
+ *
+ * @param {Cli_Commands_Deploy_RemoveControlCharacters_Text} text - Text.
+ *
+ * @returns {Cli_Commands_Deploy_RemoveControlCharacters_Returns}
+ *
+ * @since 1.3.0
+ */
+function removeControlCharacters(text: Cli_Commands_Deploy_RemoveControlCharacters_Text): Cli_Commands_Deploy_RemoveControlCharacters_Returns {
+  return Array.from(text).filter((character) => LIB_REGEX_CONTROL_CHARACTER.test(character) === false).join('');
+}
+
+/**
+ * CLI - Commands - Deploy - Get Workers Dev URL.
+ *
+ * Builds the Worker's free workers.dev address from the account's subdomain, or
+ * returns undefined when the account has not registered one yet.
+ *
+ * @param {Cli_Commands_Deploy_GetWorkersDevUrl_Token}      token      - Token.
+ * @param {Cli_Commands_Deploy_GetWorkersDevUrl_AccountId}  accountId  - Account id.
+ * @param {Cli_Commands_Deploy_GetWorkersDevUrl_WorkerName} workerName - Worker name.
+ *
+ * @returns {Cli_Commands_Deploy_GetWorkersDevUrl_Returns}
+ *
+ * @since 1.3.0
+ */
+async function getWorkersDevUrl(token: Cli_Commands_Deploy_GetWorkersDevUrl_Token, accountId: Cli_Commands_Deploy_GetWorkersDevUrl_AccountId, workerName: Cli_Commands_Deploy_GetWorkersDevUrl_WorkerName): Cli_Commands_Deploy_GetWorkersDevUrl_Returns {
+  const subdomain: Cli_Commands_Deploy_GetWorkersDevUrl_Subdomain = await CloudflareAdapter.getWorkersSubdomain(token, accountId);
+
+  if (subdomain === undefined) {
+    return undefined;
+  }
+
+  return `https://${workerName}.${subdomain}.workers.dev`;
+}
+
+/**
+ * CLI - Commands - Deploy - Describe Missing Workers Subdomain.
+ *
+ * Builds the error for an account without a workers.dev subdomain, with the
+ * dashboard link where it registers one.
+ *
+ * @param {Cli_Commands_Deploy_DescribeMissingWorkersSubdomain_AccountId} accountId - Account id.
+ *
+ * @returns {Cli_Commands_Deploy_DescribeMissingWorkersSubdomain_Returns}
+ *
+ * @since 1.3.0
+ */
+function describeMissingWorkersSubdomain(accountId: Cli_Commands_Deploy_DescribeMissingWorkersSubdomain_AccountId): Cli_Commands_Deploy_DescribeMissingWorkersSubdomain_Returns {
+  return `${NO_WORKERS_SUBDOMAIN_MESSAGE} https://dash.cloudflare.com/${encodeURIComponent(accountId)}/workers/onboarding, then run deploy again.`;
+}
+
+/**
+ * CLI - Commands - Deploy - Resolve Worker URL.
+ *
+ * Returns the address the Worker's HTTP routes answer on: the custom domain when
+ * one is set, or else the workers.dev address, read with the worker's own token.
+ *
+ * @param {Cli_Commands_Deploy_ResolveWorkerUrl_ConfigPath}  configPath  - Config path.
+ * @param {Cli_Commands_Deploy_ResolveWorkerUrl_Interactive} interactive - Interactive.
+ *
+ * @returns {Cli_Commands_Deploy_ResolveWorkerUrl_Returns}
+ *
+ * @since 1.3.0
+ */
+async function resolveWorkerUrl(configPath: Cli_Commands_Deploy_ResolveWorkerUrl_ConfigPath, interactive: Cli_Commands_Deploy_ResolveWorkerUrl_Interactive): Cli_Commands_Deploy_ResolveWorkerUrl_Returns {
+  const settings: Cli_Commands_Deploy_ResolveWorkerUrl_Settings = getSettings(configPath);
+  const baseDomain: Cli_Commands_Deploy_ResolveWorkerUrl_BaseDomain = getBaseDomain(settings);
+
+  if (baseDomain !== undefined) {
+    return `https://${baseDomain}`;
+  }
+
+  const activeConfigDir: Cli_Commands_Deploy_ResolveWorkerUrl_ActiveConfigDir = dirname(resolve(configPath));
+  const token: Cli_Commands_Deploy_ResolveWorkerUrl_Token = await resolveApiToken(activeConfigDir, interactive);
+  const accountId: Cli_Commands_Deploy_ResolveWorkerUrl_AccountId = await resolveAccountId(token, activeConfigDir, interactive);
+
+  if (accountId === undefined) {
+    throw new Error('Cancelled. Pick the Cloudflare account the Worker runs in and try again.');
+  }
+
+  const workersDevUrl: Cli_Commands_Deploy_ResolveWorkerUrl_WorkersDevUrl = await getWorkersDevUrl(token, accountId, settings['worker_name']);
+
+  if (workersDevUrl === undefined) {
+    throw new Error(describeMissingWorkersSubdomain(accountId));
+  }
+
+  return workersDevUrl;
+}
+
+/**
  * CLI - Commands - Deploy - Resolve API Token.
  *
  * Checks for a saved token in the env file and falls back
  * to an interactive prompt when no valid token is available.
  *
- * @param {Cli_Commands_Deploy_ResolveApiToken_Interactive} interactive - Interactive.
+ * @param {Cli_Commands_Deploy_ResolveApiToken_ActiveConfigDir} activeConfigDir - Active config dir.
+ * @param {Cli_Commands_Deploy_ResolveApiToken_Interactive}     interactive     - Interactive.
  *
  * @returns {Cli_Commands_Deploy_ResolveApiToken_Returns}
  *
  * @since 0.0.1
  */
-async function resolveApiToken(interactive: Cli_Commands_Deploy_ResolveApiToken_Interactive): Cli_Commands_Deploy_ResolveApiToken_Returns {
-  const envToken: Cli_Commands_Deploy_ResolveApiToken_EnvToken = loadEnvToken();
+async function resolveApiToken(activeConfigDir: Cli_Commands_Deploy_ResolveApiToken_ActiveConfigDir, interactive: Cli_Commands_Deploy_ResolveApiToken_Interactive): Cli_Commands_Deploy_ResolveApiToken_Returns {
+  const envToken: Cli_Commands_Deploy_ResolveApiToken_EnvToken = loadEnvToken(activeConfigDir);
 
   if (envToken !== undefined) {
     if (await CloudflareAdapter.verifyToken(envToken) === true) {
@@ -389,19 +757,19 @@ async function resolveApiToken(interactive: Cli_Commands_Deploy_ResolveApiToken_
     }
 
     if (interactive === false) {
-      throw new Error('API token in .env is invalid or expired. Update the CLOUDFLARE_API_TOKEN value in your .env file.');
+      throw new Error(`The CLOUDFLARE_API_TOKEN for this worker is invalid or expired. Update it in "${join(activeConfigDir, '.env')}".`);
     }
 
-    Logger.warn('Saved API token in .env is invalid or expired.');
+    Logger.warn('The saved API token for this worker is invalid or expired.');
   } else {
     if (interactive === false) {
-      throw new Error('No API token found. Create a .env file with CLOUDFLARE_API_TOKEN=<your-token> or run "mm" for guided setup.');
+      throw new Error(`No API token found. Add CLOUDFLARE_API_TOKEN to "${join(activeConfigDir, '.env')}", or run "npx mailmask" for guided setup.`);
     }
 
     Logger.warn('No API token found. Let\'s set one up.');
   }
 
-  return promptForApiToken();
+  return promptForApiToken(activeConfigDir);
 }
 
 /**
@@ -409,6 +777,7 @@ async function resolveApiToken(interactive: Cli_Commands_Deploy_ResolveApiToken_
  *
  * Asks the Cloudflare adapter which permission groups the token lacks, including
  * Email Sending, DNS, and Billing when sending from aliases is on, and waits for a fix.
+ * Without a zone only the account's Workers permission is checked.
  *
  * @param {Cli_Commands_Deploy_VerifyPermissions_Token}        token        - Token.
  * @param {Cli_Commands_Deploy_VerifyPermissions_ZoneId}       zoneId       - Zone id.
@@ -429,16 +798,16 @@ async function verifyPermissions(token: Cli_Commands_Deploy_VerifyPermissions_To
 
   if (interactive === false) {
     const missingMessage: Cli_Commands_Deploy_VerifyPermissions_MissingMessage = [
-      'API token is missing permissions:',
+      PERMISSIONS_FAILED_HEADING,
       ...missing.map((permission) => `  - ${permission}`),
       '',
-      'Update your token at https://dash.cloudflare.com/profile/api-tokens',
+      'Update your token at https://dash.cloudflare.com/profile/api-tokens, or for an account API token under Manage account > Account API tokens in the Cloudflare dashboard.',
     ].join('\n');
 
     throw new Error(missingMessage);
   }
 
-  Logger.warn('API token is missing the following permissions:');
+  Logger.warn(PERMISSIONS_FAILED_HEADING);
   Logger.warn('');
 
   for (const permission of missing) {
@@ -447,7 +816,7 @@ async function verifyPermissions(token: Cli_Commands_Deploy_VerifyPermissions_To
 
   Logger.warn('');
 
-  Logger.info('  1. Go to https://dash.cloudflare.com/profile/api-tokens');
+  Logger.info('  1. Go to https://dash.cloudflare.com/profile/api-tokens, or for an account API token to Manage account > Account API tokens in the Cloudflare dashboard');
   Logger.info('  2. Find your token -> ... -> Edit');
   Logger.info('  3. For each missing permission, search for its permission group under "Account policy" or "Zone policy" (the first part above) and tick Read or Edit (the last part)');
   Logger.info('  4. Click "Continue to summary" then "Update Token"');
@@ -473,11 +842,13 @@ async function verifyPermissions(token: Cli_Commands_Deploy_VerifyPermissions_To
  * Walks the user through creating a Cloudflare API token
  * and saves the validated result to the local env file.
  *
+ * @param {Cli_Commands_Deploy_PromptForApiToken_ActiveConfigDir} activeConfigDir - Active config dir.
+ *
  * @returns {Cli_Commands_Deploy_PromptForApiToken_Returns}
  *
  * @since 1.1.0
  */
-async function promptForApiToken(): Cli_Commands_Deploy_PromptForApiToken_Returns {
+async function promptForApiToken(activeConfigDir: Cli_Commands_Deploy_PromptForApiToken_ActiveConfigDir): Cli_Commands_Deploy_PromptForApiToken_Returns {
   Logger.info('');
   Logger.info('You need a Cloudflare API token to deploy the Worker and manage Email Routing.');
   Logger.info('');
@@ -486,15 +857,17 @@ async function promptForApiToken(): Cli_Commands_Deploy_PromptForApiToken_Return
   Logger.info('  3. Name the token (e.g. "Mailmask")');
   Logger.info('  4. Under "Account policy", select your account, then search for each permission group and tick:');
   Logger.info('     - Workers Scripts: Edit');
-  Logger.info('     - Email Routing Addresses: Edit');
+  Logger.info('     - Email Routing Addresses: Edit (only with a base domain)');
   Logger.info('     - Billing: Read (only when sending from aliases is on)');
-  Logger.info('  5. Under "Zone policy", select the zone that holds your base domain, then search for each permission group and tick:');
+  Logger.info('  5. Only with a base domain: under "Zone policy", select the zone that holds it, then search for each permission group and tick:');
   Logger.info('     - Zone Settings: Edit');
   Logger.info('     - Email Routing Rules: Edit');
   Logger.info('     - Workers Routes: Edit');
   Logger.info('     - Email Sending: Edit and DNS: Edit (only when sending from aliases is on)');
   Logger.info('  6. Click "Continue to summary" then "Create Token"');
   Logger.info('  7. Copy the generated token');
+  Logger.info('');
+  Logger.info('An account API token works too: in the Cloudflare dashboard, go to Manage account > Account API tokens.');
   Logger.info('');
 
   const promptResult: Cli_Commands_Deploy_PromptForApiToken_PromptResult = await prompts({
@@ -514,9 +887,9 @@ async function promptForApiToken(): Cli_Commands_Deploy_PromptForApiToken_Return
     throw new Error('API token is invalid. Please check the token and try again.');
   }
 
-  saveEnvToken(token);
+  saveEnvToken(token, activeConfigDir);
 
-  Logger.info('API token saved to .env file.');
+  Logger.info(`API token saved to "${join(activeConfigDir, '.env')}".`);
 
   return token;
 }
@@ -710,32 +1083,42 @@ async function planRoutingRules(token: Cli_Commands_Deploy_PlanRoutingRules_Toke
  * @param {Cli_Commands_Deploy_ApplyRoutingRules_WorkerName} workerName - Worker name.
  * @param {Cli_Commands_Deploy_ApplyRoutingRules_BaseDomain} baseDomain - Base domain.
  * @param {Cli_Commands_Deploy_ApplyRoutingRules_Plan}       plan       - Plan.
+ * @param {Cli_Commands_Deploy_ApplyRoutingRules_Aliases}    [aliases]  - Aliases.
  *
  * @returns {Cli_Commands_Deploy_ApplyRoutingRules_Returns}
  *
  * @since 1.2.0
  */
-async function applyRoutingRules(token: Cli_Commands_Deploy_ApplyRoutingRules_Token, zoneId: Cli_Commands_Deploy_ApplyRoutingRules_ZoneId, workerName: Cli_Commands_Deploy_ApplyRoutingRules_WorkerName, baseDomain: Cli_Commands_Deploy_ApplyRoutingRules_BaseDomain, plan: Cli_Commands_Deploy_ApplyRoutingRules_Plan): Cli_Commands_Deploy_ApplyRoutingRules_Returns {
+async function applyRoutingRules(token: Cli_Commands_Deploy_ApplyRoutingRules_Token, zoneId: Cli_Commands_Deploy_ApplyRoutingRules_ZoneId, workerName: Cli_Commands_Deploy_ApplyRoutingRules_WorkerName, baseDomain: Cli_Commands_Deploy_ApplyRoutingRules_BaseDomain, plan: Cli_Commands_Deploy_ApplyRoutingRules_Plan, aliases: Cli_Commands_Deploy_ApplyRoutingRules_Aliases = []): Cli_Commands_Deploy_ApplyRoutingRules_Returns {
+  const domainSuffix: Cli_Commands_Deploy_ApplyRoutingRules_DomainSuffix = `@${baseDomain.toLowerCase()}`;
+  const aliasLabels: Cli_Commands_Deploy_ApplyRoutingRules_AliasLabels = new Map();
+
+  for (const alias of aliases) {
+    if (alias['label'] !== undefined) {
+      aliasLabels.set(`${alias['address']}${domainSuffix}`, alias['label']);
+    }
+  }
+
   for (const address of plan['create']) {
     await CloudflareAdapter.createRoutingRule(token, zoneId, buildRoutingRuleName(workerName, address), address, workerName);
 
-    Logger.info(`Added a routing rule that sends "${address}" to the Worker.`);
+    Logger.info(`Added a routing rule that sends ${formatAliasIdentifier(address, aliasLabels.get(address))} to the Worker.`);
   }
 
   for (const rule of plan['update']) {
     await CloudflareAdapter.updateRoutingRule(token, zoneId, rule['id'], buildRoutingRuleName(workerName, rule['address']), rule['address'], workerName);
 
-    Logger.info(`Updated the routing rule for "${rule['address']}" so it sends mail to the Worker.`);
+    Logger.info(`Updated the routing rule for ${formatAliasIdentifier(rule['address'], aliasLabels.get(rule['address']))} so it sends mail to the Worker.`);
   }
 
   for (const rule of plan['remove']) {
     await CloudflareAdapter.deleteRoutingRule(token, zoneId, rule['id']);
 
-    Logger.info(`Removed the routing rule for "${rule['address']}" because the alias is gone or disabled.`);
+    Logger.info(`Removed the routing rule for ${formatAliasIdentifier(rule['address'], aliasLabels.get(rule['address']))} because the alias is gone or disabled.`);
   }
 
   for (const address of plan['skipped']) {
-    Logger.warn(`Left "${address}" alone because another Email Routing rule already handles it. Remove that rule in the dashboard to let the Worker receive this alias's mail.`);
+    Logger.warn(`Left ${formatAliasIdentifier(address, aliasLabels.get(address))} alone because another Email Routing rule already handles it. Remove that rule in the dashboard to let the Worker receive this alias's mail.`);
   }
 
   if (
@@ -880,6 +1263,10 @@ async function checkEmailSendingRecords(baseDomain: Cli_Commands_Deploy_CheckEma
  */
 async function ensureDestinationAddresses(configPath: Cli_Commands_Deploy_EnsureDestinationAddresses_ConfigPath, token: Cli_Commands_Deploy_EnsureDestinationAddresses_Token, accountId: Cli_Commands_Deploy_EnsureDestinationAddresses_AccountId): Cli_Commands_Deploy_EnsureDestinationAddresses_Returns {
   const destinations: Cli_Commands_Deploy_EnsureDestinationAddresses_Destinations = listDestinations(configPath);
+  const destinationNames: Cli_Commands_Deploy_EnsureDestinationAddresses_DestinationNames = new Map(destinations.map((destination) => [
+    destination['email'].toLowerCase(),
+    destination['name'],
+  ]));
   const destinationEmails: Cli_Commands_Deploy_EnsureDestinationAddresses_DestinationEmails = destinations.map((destination) => destination['email']);
   const emailNotifierEmails: Cli_Commands_Deploy_EnsureDestinationAddresses_EmailNotifierEmails = listNotifiers(configPath).filter((notifier) => notifier['type'] === 'email').map((notifier) => notifier['to']);
   const emails: Cli_Commands_Deploy_EnsureDestinationAddresses_Emails = [...new Set([
@@ -891,20 +1278,22 @@ async function ensureDestinationAddresses(configPath: Cli_Commands_Deploy_Ensure
 
   for (const email of emails) {
     const normalizedEmail: Cli_Commands_Deploy_EnsureDestinationAddresses_NormalizedEmail = email.toLowerCase();
+    const destinationName: Cli_Commands_Deploy_EnsureDestinationAddresses_DestinationName = destinationNames.get(normalizedEmail);
+    const displayLabel: Cli_Commands_Deploy_EnsureDestinationAddresses_DisplayLabel = (destinationName !== undefined) ? `${destinationName} (${email})` : email;
     const existing: Cli_Commands_Deploy_EnsureDestinationAddresses_Existing = existingAddresses.find((existingAddress) => existingAddress['email'].toLowerCase() === normalizedEmail);
 
     if (existing === undefined) {
       await CloudflareAdapter.createDestinationAddress(token, accountId, email);
 
-      Logger.info(`Registered destination "${email}". Cloudflare sent a verification email to it.`);
+      Logger.info(`Registered destination "${displayLabel}". Cloudflare sent a verification email to it.`);
 
-      pending.push(email);
+      pending.push(displayLabel);
 
       continue;
     }
 
     if (existing['verified'] === false) {
-      pending.push(email);
+      pending.push(displayLabel);
     }
   }
 
@@ -1014,68 +1403,57 @@ async function attachCustomDomains(token: Cli_Commands_Deploy_AttachCustomDomain
 /**
  * CLI - Commands - Deploy - Load Env Token.
  *
- * Reads the local env file and extracts the Cloudflare API
- * token value, stripping surrounding quotes if present.
+ * Reads the Cloudflare API token from the .env next to the active config.json,
+ * parsed the way Nova's Bootstrap.loadEnv reads it, and falls back to the shell
+ * only when that file lacks it.
+ *
+ * @param {Cli_Commands_Deploy_LoadEnvToken_ActiveConfigDir} activeConfigDir - Active config dir.
  *
  * @returns {Cli_Commands_Deploy_LoadEnvToken_Returns}
  *
  * @since 0.0.1
  */
-function loadEnvToken(): Cli_Commands_Deploy_LoadEnvToken_Returns {
-  const envValue: Cli_Commands_Deploy_LoadEnvToken_EnvValue = process.env[ENV_TOKEN_KEY];
-
-  if (envValue !== undefined && envValue !== '') {
-    return envValue;
-  }
-
-  if (existsSync(envFilePath) === false) {
-    return undefined;
-  }
-
-  const content: Cli_Commands_Deploy_LoadEnvToken_Content = readFileSync(envFilePath, 'utf-8');
-  const match: Cli_Commands_Deploy_LoadEnvToken_Match = content.match(new RegExp(`^${ENV_TOKEN_KEY}=(.+)$`, 'm'));
-
-  if (match === null || match[1] === undefined) {
-    return undefined;
-  }
-
-  const value: Cli_Commands_Deploy_LoadEnvToken_Value = match[1].trim().replace(new RegExp(LIB_REGEX_SURROUNDING_QUOTES.source, 'g'), '');
-
-  return (value !== '') ? value : undefined;
+function loadEnvToken(activeConfigDir: Cli_Commands_Deploy_LoadEnvToken_ActiveConfigDir): Cli_Commands_Deploy_LoadEnvToken_Returns {
+  return readEnvValue(ENV_TOKEN_KEY, activeConfigDir);
 }
 
 /**
  * CLI - Commands - Deploy - Save Env Token.
  *
- * Writes or updates the Cloudflare API token in the local
- * env file so subsequent deploys can reuse it automatically.
+ * Writes or updates the Cloudflare API token in the .env next to the active
+ * config.json, atomically and readable only by its owner, so later deploys reuse it.
  *
- * @param {Cli_Commands_Deploy_SaveEnvToken_Token} token - Token.
+ * @param {Cli_Commands_Deploy_SaveEnvToken_Token}     token     - Token.
+ * @param {Cli_Commands_Deploy_SaveEnvToken_TargetDir} targetDir - Target dir.
  *
  * @returns {Cli_Commands_Deploy_SaveEnvToken_Returns}
  *
  * @since 0.0.1
  */
-function saveEnvToken(token: Cli_Commands_Deploy_SaveEnvToken_Token): Cli_Commands_Deploy_SaveEnvToken_Returns {
-  if (existsSync(envFilePath) === true) {
-    let content: Cli_Commands_Deploy_SaveEnvToken_Content = readFileSync(envFilePath, 'utf-8');
+function saveEnvToken(token: Cli_Commands_Deploy_SaveEnvToken_Token, targetDir: Cli_Commands_Deploy_SaveEnvToken_TargetDir): Cli_Commands_Deploy_SaveEnvToken_Returns {
+  const envPath: Cli_Commands_Deploy_SaveEnvToken_EnvPath = resolve(targetDir, '.env');
+  const prefix: Cli_Commands_Deploy_SaveEnvToken_Prefix = `${ENV_TOKEN_KEY}=`;
+  const lines: Cli_Commands_Deploy_SaveEnvToken_Lines = (existsSync(envPath) === true) ? readFileSync(envPath, 'utf-8').split('\n') : [];
+  let updated: Cli_Commands_Deploy_SaveEnvToken_Updated = false;
+  const nextLines: Cli_Commands_Deploy_SaveEnvToken_NextLines = lines.map((line) => {
+    if (line.trim().startsWith(prefix) === true) {
+      updated = true;
 
-    const regex: Cli_Commands_Deploy_SaveEnvToken_Regex = new RegExp(`^${ENV_TOKEN_KEY}=.*$`, 'm');
-
-    if (regex.test(content) === true) {
-      content = content.replace(regex, `${ENV_TOKEN_KEY}=${token}`);
-    } else {
-      content = [
-        content.trimEnd(),
-        `${ENV_TOKEN_KEY}=${token}`,
-        '',
-      ].join('\n');
+      return `${ENV_TOKEN_KEY}=${token}`;
     }
 
-    writeFileSync(envFilePath, content, { mode: parseInt('600', 8) });
-  } else {
-    writeFileSync(envFilePath, `${ENV_TOKEN_KEY}=${token}\n`, { mode: parseInt('600', 8) });
+    return line;
+  });
+
+  if (updated === false) {
+    while (nextLines.length > 0 && nextLines[nextLines.length - 1] === '') {
+      nextLines.pop();
+    }
+
+    nextLines.push(`${ENV_TOKEN_KEY}=${token}`);
   }
+
+  writeFileAtomically(envPath, `${nextLines.join('\n').trimEnd()}\n`);
 
   return;
 }
@@ -1108,15 +1486,18 @@ function printAliasSummary(configPath: Cli_Commands_Deploy_PrintAliasSummary_Con
 
   for (const alias of aliases) {
     const statusDescription: Cli_Commands_Deploy_PrintAliasSummary_StatusDescription = describeAliasStatus(alias, now);
-    const status: Cli_Commands_Deploy_PrintAliasSummary_Status = (statusDescription === 'enabled') ? chalk.green(statusDescription) : chalk.yellow(statusDescription);
+    const status: Cli_Commands_Deploy_PrintAliasSummary_Status = (statusDescription === 'active') ? chalk.green(statusDescription) : chalk.yellow(statusDescription);
+    const labelSuffix: Cli_Commands_Deploy_PrintAliasSummary_LabelSuffix = (alias['label'] !== undefined) ? chalk.dim(`  ${alias['label']}`) : '';
 
-    process.stdout.write(`  ${chalk.cyan(`${alias['address']}@${settings['base_domain']}`)} -> ${alias['destination']} (${status})\n`);
+    process.stdout.write(`  ${chalk.cyan(formatAliasAddress(alias['address'], getBaseDomain(settings)))} -> ${alias['destination']} [${status}]${labelSuffix}\n`);
   }
 
   for (const phoneAlias of phoneAliases) {
-    const phoneStatus: Cli_Commands_Deploy_PrintAliasSummary_PhoneStatus = describePhoneAliasStatus(phoneAlias, now);
+    const phoneStatusDescription: Cli_Commands_Deploy_PrintAliasSummary_PhoneStatusDescription = describePhoneAliasStatus(phoneAlias, now);
+    const phoneStatus: Cli_Commands_Deploy_PrintAliasSummary_PhoneStatus = (phoneStatusDescription === 'active') ? chalk.green(phoneStatusDescription) : chalk.yellow(phoneStatusDescription);
+    const phoneLabelSuffix: Cli_Commands_Deploy_PrintAliasSummary_PhoneLabelSuffix = (phoneAlias['label'] !== undefined) ? chalk.dim(`  ${phoneAlias['label']}`) : '';
 
-    process.stdout.write(`  ${chalk.cyan(phoneAlias['number'])} -> ${phoneAlias['destination']} (${chalk.yellow(phoneStatus)})\n`);
+    process.stdout.write(`  ${chalk.cyan(phoneAlias['number'])} -> ${phoneAlias['destination']} [${phoneStatus}]${phoneLabelSuffix}\n`);
   }
 
   process.stdout.write('\n');
@@ -1168,11 +1549,12 @@ function printDeployWarnings(configPath: Cli_Commands_Deploy_PrintDeployWarnings
  */
 function buildDeployWarnings(settings: Cli_Commands_Deploy_BuildDeployWarnings_Settings, emailSendingReady: Cli_Commands_Deploy_BuildDeployWarnings_EmailSendingReady, hasPhoneAliases: Cli_Commands_Deploy_BuildDeployWarnings_HasPhoneAliases, hasPlivo: Cli_Commands_Deploy_BuildDeployWarnings_HasPlivo, workersPlan: Cli_Commands_Deploy_BuildDeployWarnings_WorkersPlan, pendingRecords: Cli_Commands_Deploy_BuildDeployWarnings_PendingRecords): Cli_Commands_Deploy_BuildDeployWarnings_Returns {
   const sendingWarnings: Cli_Commands_Deploy_BuildDeployWarnings_SendingWarnings = [];
+  const baseDomain: Cli_Commands_Deploy_BuildDeployWarnings_BaseDomain = getBaseDomain(settings) ?? '';
 
   if (emailSendingReady === false) {
-    sendingWarnings.push(`Email Sending is not set up for "${settings['base_domain']}" (see the warning above), so replies to outside addresses bounce. Fix that and deploy again.`);
+    sendingWarnings.push(`Email Sending is not set up for "${baseDomain}" (see the warning above), so replies to outside addresses bounce. Fix that and deploy again.`);
   } else if (pendingRecords.length > 0) {
-    sendingWarnings.push(`Email Sending is set up for "${settings['base_domain']}", but these DNS records don't resolve publicly yet: ${pendingRecords.join(', ')}. Replies can bounce until they do; deploy again later to check.`);
+    sendingWarnings.push(`Email Sending is set up for "${baseDomain}", but these DNS records don't resolve publicly yet: ${pendingRecords.join(', ')}. Replies can bounce until they do; deploy again later to check.`);
   }
 
   if (workersPlan === 'free') {
@@ -1193,14 +1575,52 @@ function buildDeployWarnings(settings: Cli_Commands_Deploy_BuildDeployWarnings_S
   ];
 }
 
+/**
+ * CLI - Commands - Deploy - Build Workers Dev Warnings.
+ *
+ * Builds the caveats for a Worker deployed without a custom domain: what stays off
+ * until one is set (email aliases, sending from aliases, email notifiers), plus
+ * the phone alias caveats that apply anywhere.
+ *
+ * @param {Cli_Commands_Deploy_BuildWorkersDevWarnings_Settings}          settings          - Settings.
+ * @param {Cli_Commands_Deploy_BuildWorkersDevWarnings_HasAliases}        hasAliases        - Has aliases.
+ * @param {Cli_Commands_Deploy_BuildWorkersDevWarnings_HasEmailNotifiers} hasEmailNotifiers - Has email notifiers.
+ * @param {Cli_Commands_Deploy_BuildWorkersDevWarnings_HasPhoneAliases}   hasPhoneAliases   - Has phone aliases.
+ * @param {Cli_Commands_Deploy_BuildWorkersDevWarnings_HasPlivo}          hasPlivo          - Has plivo.
+ *
+ * @returns {Cli_Commands_Deploy_BuildWorkersDevWarnings_Returns}
+ *
+ * @since 1.3.0
+ */
+function buildWorkersDevWarnings(settings: Cli_Commands_Deploy_BuildWorkersDevWarnings_Settings, hasAliases: Cli_Commands_Deploy_BuildWorkersDevWarnings_HasAliases, hasEmailNotifiers: Cli_Commands_Deploy_BuildWorkersDevWarnings_HasEmailNotifiers, hasPhoneAliases: Cli_Commands_Deploy_BuildWorkersDevWarnings_HasPhoneAliases, hasPlivo: Cli_Commands_Deploy_BuildWorkersDevWarnings_HasPlivo): Cli_Commands_Deploy_BuildWorkersDevWarnings_Returns {
+  return [
+    ...((hasAliases === true) ? [NO_CUSTOM_DOMAIN_ALIAS_NOTICE] : []),
+    ...((settings['send_from_aliases'] === true) ? ['Sending from aliases is on, but it needs a base domain with Email Sending, so it stays off until you set one.'] : []),
+    ...((hasEmailNotifiers === true) ? ['Email notifiers need a base domain with Email Routing, so they don\'t send until you set one. Other notifiers work as usual.'] : []),
+    ...buildDeployWarnings({
+      ...settings,
+      send_from_aliases: false,
+    }, true, hasPhoneAliases, hasPlivo, 'paid', []),
+  ];
+}
+
 export {
   applyRoutingRules,
   attachCustomDomains,
   buildDeployWarnings,
+  buildWorkersDevWarnings,
   deploy,
   enableSubaddressing,
+  ensureDestinationAddresses,
   ensureEmailRoutingEnabled,
+  getWorkersDevUrl,
+  loadEnvToken,
   planCustomDomains,
   planRoutingRules,
+  printAliasSummary,
   releaseCatchAll,
+  removeControlCharacters,
+  resolveAccountId,
+  resolveWorkerUrl,
+  saveEnvToken,
 };

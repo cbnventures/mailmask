@@ -1,4 +1,4 @@
-import type { Lib_Schema_ConfigSchema } from '../../../lib/schema.d.ts';
+import type { Lib_Schema_ConfigSchema, Lib_Schema_SettingsConfig } from '../../../lib/schema.d.ts';
 
 /**
  * Tests - CLI - Commands - Generate.
@@ -45,11 +45,35 @@ export type Tests_Cli_Commands_Generate_GenerateWranglerToml_ResolvesTheWorkerIm
 export type Tests_Cli_Commands_Generate_GenerateWranglerToml_ResolvesTheWorkerImportFromASymlinkedConfigFolder_ImportPath = string;
 
 /**
+ * Tests - CLI - Commands - Generate - Generate Wrangler Toml - Serves The Workers Dev Address Without A Custom Domain.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_ConfigPath = string;
+
+export type Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_SampleConfig = { [Key in keyof Lib_Schema_ConfigSchema]: Lib_Schema_ConfigSchema[Key] };
+
+export type Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_Settings = { [Key in keyof Lib_Schema_SettingsConfig]: Lib_Schema_SettingsConfig[Key] };
+
+export type Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_Toml = string;
+
+/**
  * Tests - CLI - Commands - Generate - Generate Wrangler Toml - Writes Next To The Config File By Default.
  *
  * @since 1.0.0
  */
 export type Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesNextToTheConfigFileByDefault_ConfigPath = string;
+
+/**
+ * Tests - CLI - Commands - Generate - Generate Wrangler Toml - Writes The Bundled Config Readable Only By Its Owner.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_BundleDir = string;
+
+export type Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_BundleConfigPath = string;
+
+export type Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_PreviousInode = number;
 
 /**
  * Tests - CLI - Commands - Generate - Generate Wrangler Toml - Writes The Config And An Entry That Imports The Worker.

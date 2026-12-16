@@ -54,13 +54,13 @@ Mailmask makes the routing decision first, then sends notifications in the backg
 
 ## Set It Up From the CLI
 
-Each service has its own `mm notifier add-*` command, and `mm notifier test` sends a sample before you deploy:
+Each service has its own `npx mailmask notifier add-*` command, and `npx mailmask notifier test` sends a sample before you deploy:
 
 ```bash
-mm notifier add-discord discord \
+npx mailmask notifier add-discord discord \
   --webhook-url https://discord.com/api/webhooks/webhook-id/webhook-token
-mm notifier test discord
-mm deploy
+npx mailmask notifier test discord
+npx mailmask deploy
 ```
 
 ## Get Started

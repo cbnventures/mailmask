@@ -12,8 +12,10 @@ import type {
   Cli_Commands_Notifier_AddNotifier_Notifier,
   Cli_Commands_Notifier_AddNotifier_Parsed,
   Cli_Commands_Notifier_AddNotifier_Returns,
+  Cli_Commands_Notifier_ClearableNotifierFields,
   Cli_Commands_Notifier_ListNotifiers_ConfigPath,
   Cli_Commands_Notifier_ListNotifiers_Returns,
+  Cli_Commands_Notifier_MutableNotifierFields,
   Cli_Commands_Notifier_RemoveNotifier_Config,
   Cli_Commands_Notifier_RemoveNotifier_ConfigPath,
   Cli_Commands_Notifier_RemoveNotifier_Filtered,
@@ -28,7 +30,142 @@ import type {
   Cli_Commands_Notifier_TestNotifier_Response,
   Cli_Commands_Notifier_TestNotifier_Returns,
   Cli_Commands_Notifier_TestNotifier_TimeoutId,
+  Cli_Commands_Notifier_UpdateNotifier_AllowedKeys,
+  Cli_Commands_Notifier_UpdateNotifier_Candidate,
+  Cli_Commands_Notifier_UpdateNotifier_ClearableKeys,
+  Cli_Commands_Notifier_UpdateNotifier_Config,
+  Cli_Commands_Notifier_UpdateNotifier_ConfigPath,
+  Cli_Commands_Notifier_UpdateNotifier_ExistingNotifier,
+  Cli_Commands_Notifier_UpdateNotifier_Name,
+  Cli_Commands_Notifier_UpdateNotifier_NotifierIndex,
+  Cli_Commands_Notifier_UpdateNotifier_Parsed,
+  Cli_Commands_Notifier_UpdateNotifier_Returns,
+  Cli_Commands_Notifier_UpdateNotifier_Trimmed,
+  Cli_Commands_Notifier_UpdateNotifier_Updates,
+  Cli_Commands_Notifier_UpdateNotifier_Value,
 } from '../../types/cli/commands/notifier.d.ts';
+
+/**
+ * CLI - Commands - Notifier - Mutable Notifier Fields.
+ *
+ * Maps each notifier type to the configuration keys that may be updated
+ * after creation, blocking type mutation and prototype keys.
+ *
+ * @since 1.3.0
+ */
+const mutableNotifierFields: Cli_Commands_Notifier_MutableNotifierFields = new Map([
+  [
+    'apprise',
+    new Set([
+      'name',
+      'url',
+      'urls',
+    ]),
+  ],
+  [
+    'discord',
+    new Set([
+      'name',
+      'webhook_url',
+    ]),
+  ],
+  [
+    'email',
+    new Set([
+      'name',
+      'from',
+      'to',
+    ]),
+  ],
+  [
+    'gotify',
+    new Set([
+      'name',
+      'url',
+      'token',
+    ]),
+  ],
+  [
+    'matrix',
+    new Set([
+      'name',
+      'homeserver_url',
+      'room_id',
+      'access_token',
+    ]),
+  ],
+  [
+    'ntfy',
+    new Set([
+      'name',
+      'server',
+      'topic',
+      'token',
+    ]),
+  ],
+  [
+    'ntfy-reverse-proxy',
+    new Set([
+      'name',
+      'url',
+      'token',
+    ]),
+  ],
+  [
+    'pushover',
+    new Set([
+      'name',
+      'user_key',
+      'app_token',
+    ]),
+  ],
+  [
+    'slack',
+    new Set([
+      'name',
+      'webhook_url',
+    ]),
+  ],
+  [
+    'telegram',
+    new Set([
+      'name',
+      'bot_token',
+      'chat_id',
+    ]),
+  ],
+  [
+    'webhook',
+    new Set([
+      'name',
+      'url',
+      'token',
+    ]),
+  ],
+]);
+
+/**
+ * CLI - Commands - Notifier - Clearable Notifier Fields.
+ *
+ * Maps notifier types with optional fields to the keys that may be cleared
+ * by passing null or an empty string.
+ *
+ * @since 1.3.0
+ */
+const clearableNotifierFields: Cli_Commands_Notifier_ClearableNotifierFields = new Map([
+  [
+    'apprise',
+    new Set(['urls']),
+  ],
+  [
+    'ntfy-reverse-proxy',
+    new Set(['token']),
+  ],
+  [
+    'webhook',
+    new Set(['token']),
+  ],
+]);
 
 /**
  * CLI - Commands - Notifier - Add Notifier.
@@ -158,9 +295,90 @@ async function testNotifier(configPath: Cli_Commands_Notifier_TestNotifier_Confi
   return;
 }
 
+/**
+ * CLI - Commands - Notifier - Update Notifier.
+ *
+ * Updates a notifier's name or adapter-specific settings, validating the
+ * resulting shape against the strict adapter schema before saving.
+ *
+ * @param {Cli_Commands_Notifier_UpdateNotifier_ConfigPath} configPath - Config path.
+ * @param {Cli_Commands_Notifier_UpdateNotifier_Name}       name       - Name.
+ * @param {Cli_Commands_Notifier_UpdateNotifier_Updates}    updates    - Updates.
+ *
+ * @returns {Cli_Commands_Notifier_UpdateNotifier_Returns}
+ *
+ * @since 1.3.0
+ */
+function updateNotifier(configPath: Cli_Commands_Notifier_UpdateNotifier_ConfigPath, name: Cli_Commands_Notifier_UpdateNotifier_Name, updates: Cli_Commands_Notifier_UpdateNotifier_Updates): Cli_Commands_Notifier_UpdateNotifier_Returns {
+  const config: Cli_Commands_Notifier_UpdateNotifier_Config = configSchema.parse(loadConfig(configPath));
+  const notifierIndex: Cli_Commands_Notifier_UpdateNotifier_NotifierIndex = config['notifiers'].findIndex((configNotifier) => configNotifier['name'] === name);
+  const existingNotifier: Cli_Commands_Notifier_UpdateNotifier_ExistingNotifier = config['notifiers'][notifierIndex];
+
+  if (notifierIndex === -1 || existingNotifier === undefined) {
+    throw new Error(`Notifier "${name}" does not exist.`);
+  }
+
+  const allowedKeys: Cli_Commands_Notifier_UpdateNotifier_AllowedKeys = mutableNotifierFields.get(existingNotifier['type']) ?? new Set();
+  const clearableKeys: Cli_Commands_Notifier_UpdateNotifier_ClearableKeys = clearableNotifierFields.get(existingNotifier['type']) ?? new Set();
+  const candidate: Cli_Commands_Notifier_UpdateNotifier_Candidate = {
+    ...existingNotifier,
+  };
+
+  for (const key of Object.keys(updates)) {
+    const value: Cli_Commands_Notifier_UpdateNotifier_Value = Reflect.get(updates, key) as Cli_Commands_Notifier_UpdateNotifier_Value;
+
+    if (value === undefined) {
+      continue;
+    }
+
+    if (
+      key === 'type'
+      || key === '__proto__'
+      || key === 'constructor'
+      || key === 'prototype'
+      || allowedKeys.has(key) === false
+    ) {
+      throw new Error(`Field "${key}" cannot be updated on "${existingNotifier['type']}" notifiers.`);
+    }
+
+    if (value === null) {
+      if (clearableKeys.has(key) === false) {
+        throw new Error(`Field "${key}" cannot be cleared on "${existingNotifier['type']}" notifiers.`);
+      }
+
+      Reflect.deleteProperty(candidate, key);
+    } else {
+      const trimmed: Cli_Commands_Notifier_UpdateNotifier_Trimmed = value.trim();
+
+      if (trimmed === '' && clearableKeys.has(key) === true) {
+        Reflect.deleteProperty(candidate, key);
+      } else {
+        Reflect.set(candidate, key, trimmed);
+      }
+    }
+  }
+
+  const parsed: Cli_Commands_Notifier_UpdateNotifier_Parsed = notifierSchema.parse(candidate);
+
+  if (parsed['type'] !== existingNotifier['type']) {
+    throw new Error('Notifier type cannot be changed.');
+  }
+
+  if (parsed['name'] !== existingNotifier['name'] && config['notifiers'].some((configNotifier) => configNotifier['name'] === parsed['name']) === true) {
+    throw new Error(`Notifier "${parsed['name']}" already exists.`);
+  }
+
+  config['notifiers'].splice(notifierIndex, 1, parsed);
+
+  saveConfig(configPath, config);
+
+  return parsed;
+}
+
 export {
   addNotifier,
   listNotifiers,
   removeNotifier,
   testNotifier,
+  updateNotifier,
 };

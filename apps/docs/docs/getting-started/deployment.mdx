@@ -17,7 +17,7 @@ tags:
 
 import { Terminology } from '@cbnventures/docusaurus-preset-nova/blocks';
 
-Publish your aliases to Cloudflare with a single `mm deploy` that handles the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>, your inboxes, and a <Terminology title="Sends one alias's mail to Mailmask" to="/docs/reference/terminology#cloudflare-and-deploy">routing rule</Terminology> for every enabled alias.
+Publish your aliases to Cloudflare with a single `npx mailmask deploy` that handles the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>, your inboxes, and a <Terminology title="Sends one alias's mail to Mailmask" to="/docs/reference/terminology#cloudflare-and-deploy">routing rule</Terminology> for every enabled alias.
 
 ## Cloudflare Requirements
 
@@ -35,6 +35,10 @@ Adding Email Routing records changes your DNS, so Mailmask leaves that step to y
 
 Create a token at [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens) with **Create Token**, then start from scratch with a custom token.
 
+An account API token works too. In the Cloudflare dashboard, go to **Manage account > Account API tokens** and give it the same permissions.
+
+Without a base domain, only the first row is needed ([Deploying Without a Custom Domain](#deploying-without-a-custom-domain)).
+
 Under **Account policy**, select your account; under **Zone policy**, select the zone that holds your <Terminology title="The domain every alias lives on" to="/docs/reference/terminology#cloudflare-and-deploy">base domain</Terminology>. In each policy, search for the permission group by name and tick **Read** or **Edit** as listed.
 
 | Permission                               | Why it is needed                                                                          |
@@ -50,10 +54,10 @@ Under **Account policy**, select your account; under **Zone policy**, select the
 
 ## Providing the Token
 
-- **Interactive deploy** — Choosing **Deploy** in the `mm` menu walks you through creating a token, verifies it, and saves it as `CLOUDFLARE_API_TOKEN` in a `.env` file in your config directory.
-- **Direct command** — `mm deploy` reads `CLOUDFLARE_API_TOKEN` from the environment or that `.env` file. It stops with an error instead of prompting when no valid token is found.
+- **Interactive deploy** — Choosing **Deploy** in the `npx mailmask` menu walks you through creating a token, verifies it, and saves it as `CLOUDFLARE_API_TOKEN` in a `.env` file (`0600` permissions) inside the active worker folder.
+- **Direct command** — `npx mailmask deploy` reads `CLOUDFLARE_API_TOKEN` from the `.env` in the active worker folder, or from your shell. It stops with an error instead of prompting when no valid token is found.
 
-At startup, the CLI loads only the first `.env` file it finds, checking the working directory, then the project root, then the config directory. If that file has no token, deploy still falls back to the `.env` in your config directory.
+The token comes from the `.env` next to the active `config.json`, then your shell; [File Location](/docs/getting-started/configuration/#file-location) has the full rule. If the active `config.json` is in your project folder, the `.env` beside it is used. A `.env` in any other folder, such as the working directory or the top-level `~/.config/mailmask/` folder, isn't read for a worker folder, so give each worker folder its own `.env`, or export one token in your shell to share it. Wrangler runs in the worker folder too, so a `.env` or `.env.local` in the folder you run `npx mailmask` from can't change where the deploy goes.
 
 Before anything changes, deploy reads every Cloudflare endpoint it uses and lists exactly which permission groups to add, such as `Zone > Zone Settings > Edit`. In the interactive menu, it waits while you update the token and then retries.
 
@@ -81,6 +85,22 @@ The permission check only confirms the token can read each resource, so it can't
 
 Running deploy again changes only what differs in destinations, custom domains, routing rules, and Email Sending setup, so a redeploy with no config changes adds, updates, and removes none of them. It still regenerates `wrangler.toml` and publishes the Worker on every run.
 
+## Deploying Without a Custom Domain
+
+Leave `base_domain` out, or set it to `""`, to run the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> on Cloudflare's free `workers.dev` address, such as `https://mailmask.example-account.workers.dev`. Phone aliases, notifiers other than email, and the service page work there.
+
+Email aliases need a domain on Cloudflare with Email Routing, so they stay inactive until you set one.
+
+- **What deploy skips** — Finding a zone, Email Routing, destinations, custom domains, routing rules, and Email Sending.
+- **Account** — A `CLOUDFLARE_ACCOUNT_ID` in the `.env` next to the active `config.json`, then your shell, always wins and must be an account the token reaches. Without it, deploy uses the only account the token reaches; with several, the menu asks you to pick and a direct `npx mailmask deploy` stops and lists the account IDs.
+- **Permissions** — Only `Account > Workers Scripts > Edit` is needed.
+- **Address** — Deploy looks up the account's `workers.dev` subdomain first, turns on `workers_dev` in `wrangler.toml`, publishes the Worker, prints `Worker URL:` with its address, and points phone numbers at it.
+- **No subdomain yet** — If the account has no `workers.dev` subdomain, or the lookup fails, deploy stops before uploading anything and prints the dashboard link to register one ([No workers.dev Subdomain Yet](/docs/reference/troubleshooting#no-workersdev-subdomain-yet)).
+- **Email aliases** — You can still create them; `alias add`, `alias list`, and the menu show them without a domain and say they need one. To turn them on, run `npx mailmask settings edit --base-domain example.com` and deploy.
+- **Off until you set a domain** — Sending from aliases and email notifiers. Deploy leaves out the `send_email` binding and warns about each one that is on.
+- **Removing a base domain** — Deploy doesn't remove what an earlier deploy set up on that domain. It names the custom domains still attached to the Worker, so you can remove them and the Worker's `mailmask:` routing rules in the Cloudflare dashboard.
+- **Adding a domain later** — The next deploy turns `workers_dev` off again, so the Worker answers only on its custom domains and the `workers.dev` address stops working. Phone numbers move to the custom domain on the same deploy.
+
 ## Routing Rules
 
 Deploy keeps one literal Email Routing rule per enabled <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, such as `shop@example.com`, that sends its mail to the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>. Each rule's name starts with `mailmask:` and the Worker name, which is how deploy tells its own rules apart.
@@ -106,7 +126,7 @@ Mailmask 1.0.0 pointed the zone's <Terminology title="Cloudflare's rule for addr
 
 Cloudflare only forwards or sends to verified destination inboxes. Until you click the link in the verification email, mail for any <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> that uses that <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> can't be delivered, and an email notifier cannot send to that recipient.
 
-Run `mm deploy` again after verifying to confirm the warning is gone.
+Run `npx mailmask deploy` again after verifying to confirm the warning is gone.
 
 ## Updating Aliases
 
@@ -114,15 +134,15 @@ Every change to the <Terminology title="The one file that holds every alias and 
 
 ```bash
 # Stop accepting mail at an address that started getting spam.
-mm alias disable velvet-harbor-42
+npx mailmask alias disable velvet-harbor-42
 
 # Ship the change, which removes the alias's routing rule.
-mm deploy
+npx mailmask deploy
 ```
 
 ## Worker Exposure
 
-The generated configuration turns off the `workers.dev` address and preview URLs, so the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> answers web requests only on its <Terminology title="Your Worker's own web addresses" to="/docs/reference/terminology#cloudflare-and-deploy">custom domains</Terminology>.
+With a custom domain, the generated configuration turns off the `workers.dev` address, so the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> answers web requests only on its <Terminology title="Your Worker's own web addresses" to="/docs/reference/terminology#cloudflare-and-deploy">custom domains</Terminology>.
 
 - **Base domain** — Shows the service page at the root, returns a JSON `404` error for other `GET` and `HEAD` paths, and returns a JSON `405` error for unsupported methods.
 - **`www` host** — Redirects every request to the base domain with a `301`, keeping the path and query string.

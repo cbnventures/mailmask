@@ -58,3 +58,12 @@ export type Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_DisablesReDatesRemo
  * @since 1.2.0
  */
 export type Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_RefusesUnownedNumbersAndDestinationsWithoutAPhone_FetchSpy = MockInstance<typeof fetch>;
+
+/**
+ * Tests - CLI - Commands - Phone Alias - Phone Alias Commands - Updates Every Editable Phone Alias Field.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_UpdatesEveryEditablePhoneAliasField_Updated = { [Key in keyof Lib_Schema_PhoneAliasConfig]: Lib_Schema_PhoneAliasConfig[Key] };
+
+export type Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_UpdatesEveryEditablePhoneAliasField_Cleared = { [Key in keyof Lib_Schema_PhoneAliasConfig]: Lib_Schema_PhoneAliasConfig[Key] };

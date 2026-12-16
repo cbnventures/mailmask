@@ -186,3 +186,69 @@ export type Cli_Commands_PhoneAlias_SetPhoneAliasExpiry_Config = { [Key in keyof
 export type Cli_Commands_PhoneAlias_SetPhoneAliasExpiry_PhoneAlias = { [Key in keyof Lib_Schema_PhoneAliasConfig]: Lib_Schema_PhoneAliasConfig[Key] };
 
 export type Cli_Commands_PhoneAlias_SetPhoneAliasExpiry_ExpiresAt = string | undefined;
+
+/**
+ * CLI - Commands - Phone Alias - Update Phone Alias.
+ *
+ * @since 1.3.0
+ */
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_ConfigPath = string;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Number = string;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Destination = string | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Label = string | null | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Enabled = boolean | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Expires = string | null | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_SenderPattern = string;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_AllowedSenders = Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_SenderPattern[] | null | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_BlockedSenders = Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_SenderPattern[] | null | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates = {
+  destination?: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Destination;
+  label?: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Label;
+  enabled?: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Enabled;
+  expires?: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_Expires;
+  allowedSenders?: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_AllowedSenders;
+  blockedSenders?: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates_BlockedSenders;
+};
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Returns = { [Key in keyof Lib_Schema_PhoneAliasConfig]: Lib_Schema_PhoneAliasConfig[Key] };
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Config = { [Key in keyof Lib_Schema_ConfigSchema]: Lib_Schema_ConfigSchema[Key] };
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_PhoneAliases = Array<Lib_Schema_PhoneAliasConfig>;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_NormalizedNumber = string;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_PhoneAliasIndex = number;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_ExistingPhoneAlias = Lib_Schema_PhoneAliasConfig | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_DestinationName = string;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Destination = Lib_Schema_DestinationConfig | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Label = string | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Enabled = boolean;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_ExpiresAt = string | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_AllowedSender = string;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_AllowedSenders = Cli_Commands_PhoneAlias_UpdatePhoneAlias_AllowedSender[] | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_BlockedSender = string;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_BlockedSenders = Cli_Commands_PhoneAlias_UpdatePhoneAlias_BlockedSender[] | undefined;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_Candidate = Record<string, unknown>;
+
+export type Cli_Commands_PhoneAlias_UpdatePhoneAlias_UpdatedPhoneAlias = { [Key in keyof Lib_Schema_PhoneAliasConfig]: Lib_Schema_PhoneAliasConfig[Key] };

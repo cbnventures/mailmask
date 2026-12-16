@@ -23,6 +23,8 @@ export type Worker_Handlers_HandleEmail_Returns = Promise<void>;
 
 export type Worker_Handlers_HandleEmail_Settings = { [Key in keyof Lib_Schema_SettingsConfig]: Lib_Schema_SettingsConfig[Key] };
 
+export type Worker_Handlers_HandleEmail_BaseDomain = string;
+
 export type Worker_Handlers_HandleEmail_MessageHeaders = Headers;
 
 export type Worker_Handlers_HandleEmail_HeaderSender = string | undefined;

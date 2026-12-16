@@ -55,13 +55,13 @@ An empty `allowed_senders` list (`[]`) is different: it refuses every sender, so
 
 ```bash
 # Only accept mail from the store you bought from.
-mm alias add -d personal -l "Shoe store" --allow "*@shoestore.com"
+npx mailmask alias add -d personal -l "Shoe store" --allow "*@shoestore.com"
 
 # Accept anyone except one persistent marketer.
-mm alias add -d personal --block "promo@partner-offers.com"
+npx mailmask alias add -d personal --block "promo@partner-offers.com"
 
 # Combine both, with multiple rules separated by commas.
-mm alias add -d personal --allow "*@bank.com,alerts@bank-notify.com" --block "marketing@bank.com"
+npx mailmask alias add -d personal --allow "*@bank.com,alerts@bank-notify.com" --block "marketing@bank.com"
 ```
 
 The interactive menu asks only for an allow list when you create an <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, so a block list can only be set with `--block` or by hand. To change rules on an existing <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, edit its `allowed_senders` or `blocked_senders` in the <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> and deploy.

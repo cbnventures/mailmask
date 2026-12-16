@@ -26,3 +26,12 @@ export type Tests_Cli_Commands_PhoneProvider_PhoneProviderCommands_AddsAndRemove
 export type Tests_Cli_Commands_PhoneProvider_PhoneProviderCommands_ChecksAndConnectsProviders_FetchSpy = MockInstance<typeof fetch>;
 
 export type Tests_Cli_Commands_PhoneProvider_PhoneProviderCommands_ChecksAndConnectsProviders_Connected = string[];
+
+/**
+ * Tests - CLI - Commands - Phone Provider - Phone Provider Commands - Updates Providers And Cascades Name Changes.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Cli_Commands_PhoneProvider_PhoneProviderCommands_UpdatesProvidersAndCascadesNameChanges_UpdatedTelnyx = Lib_Schema_PhoneProviderConfig & {};
+
+export type Tests_Cli_Commands_PhoneProvider_PhoneProviderCommands_UpdatesProvidersAndCascadesNameChanges_UpdatedPlivo = Lib_Schema_PhoneProviderConfig & {};

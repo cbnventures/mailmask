@@ -54,6 +54,22 @@ import type {
   Cli_Commands_Alias_SetAliasExpiry_Expires,
   Cli_Commands_Alias_SetAliasExpiry_ExpiresAt,
   Cli_Commands_Alias_SetAliasExpiry_Returns,
+  Cli_Commands_Alias_UpdateAlias_Address,
+  Cli_Commands_Alias_UpdateAlias_AliasIndex,
+  Cli_Commands_Alias_UpdateAlias_AllowedSenders,
+  Cli_Commands_Alias_UpdateAlias_BlockedSenders,
+  Cli_Commands_Alias_UpdateAlias_Candidate,
+  Cli_Commands_Alias_UpdateAlias_Config,
+  Cli_Commands_Alias_UpdateAlias_ConfigPath,
+  Cli_Commands_Alias_UpdateAlias_Destination,
+  Cli_Commands_Alias_UpdateAlias_Enabled,
+  Cli_Commands_Alias_UpdateAlias_ExistingAlias,
+  Cli_Commands_Alias_UpdateAlias_ExpiresAt,
+  Cli_Commands_Alias_UpdateAlias_Label,
+  Cli_Commands_Alias_UpdateAlias_NextAddress,
+  Cli_Commands_Alias_UpdateAlias_Returns,
+  Cli_Commands_Alias_UpdateAlias_UpdatedAlias,
+  Cli_Commands_Alias_UpdateAlias_Updates,
 } from '../../types/cli/commands/alias.d.ts';
 
 /**
@@ -184,6 +200,92 @@ function setAliasExpiry(configPath: Cli_Commands_Alias_SetAliasExpiry_ConfigPath
   saveConfig(configPath, config);
 
   return expiresAt;
+}
+
+/**
+ * CLI - Commands - Alias - Update Alias.
+ *
+ * Updates any editable field on an alias (address, destination, label, enabled,
+ * expiry, allowed senders, or blocked senders) and validates before saving.
+ *
+ * @param {Cli_Commands_Alias_UpdateAlias_ConfigPath} configPath - Config path.
+ * @param {Cli_Commands_Alias_UpdateAlias_Address}    address    - Address.
+ * @param {Cli_Commands_Alias_UpdateAlias_Updates}    updates    - Updates.
+ *
+ * @returns {Cli_Commands_Alias_UpdateAlias_Returns}
+ *
+ * @since 1.3.0
+ */
+function updateAlias(configPath: Cli_Commands_Alias_UpdateAlias_ConfigPath, address: Cli_Commands_Alias_UpdateAlias_Address, updates: Cli_Commands_Alias_UpdateAlias_Updates): Cli_Commands_Alias_UpdateAlias_Returns {
+  const config: Cli_Commands_Alias_UpdateAlias_Config = configSchema.parse(loadConfig(configPath));
+  const aliasIndex: Cli_Commands_Alias_UpdateAlias_AliasIndex = config['aliases'].findIndex((configAlias) => configAlias['address'] === address);
+  const existingAlias: Cli_Commands_Alias_UpdateAlias_ExistingAlias = config['aliases'][aliasIndex];
+
+  if (aliasIndex === -1 || existingAlias === undefined) {
+    throw new Error(`Alias "${address}" does not exist.`);
+  }
+
+  const nextAddress: Cli_Commands_Alias_UpdateAlias_NextAddress = (updates['address'] !== undefined) ? updates['address'].trim().toLowerCase() : existingAlias['address'];
+
+  if (nextAddress !== existingAlias['address'] && config['aliases'].some((configAlias) => configAlias['address'] === nextAddress) === true) {
+    throw new Error(`Alias "${nextAddress}" already exists.`);
+  }
+
+  const destination: Cli_Commands_Alias_UpdateAlias_Destination = updates['destination'] ?? existingAlias['destination'];
+
+  if (config['destinations'].some((configDestination) => configDestination['name'] === destination) === false) {
+    throw new Error(`Destination "${destination}" does not exist.`);
+  }
+
+  let label: Cli_Commands_Alias_UpdateAlias_Label = existingAlias['label'];
+
+  if (updates['label'] === null) {
+    label = undefined;
+  } else if (updates['label'] !== undefined) {
+    label = (updates['label'].trim() !== '') ? updates['label'].trim() : undefined;
+  }
+
+  const enabled: Cli_Commands_Alias_UpdateAlias_Enabled = updates['enabled'] ?? existingAlias['enabled'];
+  let expiresAt: Cli_Commands_Alias_UpdateAlias_ExpiresAt = existingAlias['expires_at'];
+
+  if (updates['expires'] === null) {
+    expiresAt = undefined;
+  } else if (updates['expires'] !== undefined) {
+    expiresAt = parseExpiry(updates['expires'], Date.now());
+  }
+
+  let allowedSenders: Cli_Commands_Alias_UpdateAlias_AllowedSenders = existingAlias['allowed_senders'];
+
+  if (updates['allowedSenders'] === null) {
+    allowedSenders = undefined;
+  } else if (updates['allowedSenders'] !== undefined) {
+    allowedSenders = (updates['allowedSenders'].length > 0) ? updates['allowedSenders'] : undefined;
+  }
+
+  let blockedSenders: Cli_Commands_Alias_UpdateAlias_BlockedSenders = existingAlias['blocked_senders'];
+
+  if (updates['blockedSenders'] === null) {
+    blockedSenders = undefined;
+  } else if (updates['blockedSenders'] !== undefined) {
+    blockedSenders = (updates['blockedSenders'].length > 0) ? updates['blockedSenders'] : undefined;
+  }
+
+  const candidate: Cli_Commands_Alias_UpdateAlias_Candidate = {
+    address: nextAddress,
+    destination,
+    ...((label !== undefined) ? { label } : {}),
+    enabled,
+    ...((expiresAt !== undefined) ? { expires_at: expiresAt } : {}),
+    ...((allowedSenders !== undefined) ? { allowed_senders: allowedSenders } : {}),
+    ...((blockedSenders !== undefined) ? { blocked_senders: blockedSenders } : {}),
+  };
+  const updatedAlias: Cli_Commands_Alias_UpdateAlias_UpdatedAlias = aliasSchema.parse(candidate);
+
+  config['aliases'].splice(aliasIndex, 1, updatedAlias);
+
+  saveConfig(configPath, config);
+
+  return updatedAlias;
 }
 
 /**
@@ -369,4 +471,5 @@ export {
   removeAlias,
   setAliasEnabled,
   setAliasExpiry,
+  updateAlias,
 };

@@ -118,7 +118,7 @@ function Home() {
       linkTo: '/docs/features/aliases/',
       linkLabel: 'Read About Aliases',
       alt: 'Creating an alias from the Mailmask CLI',
-      terminalTitle: 'mail — mailmask — 80×24',
+      terminalTitle: 'mail — npx mailmask — 80×24',
       output: [
         '✔ What would you like to do? › Manage Aliases',
         '✔ Manage Aliases › Create',
@@ -144,7 +144,7 @@ function Home() {
       linkTo: '/docs/reference/cli/',
       linkLabel: 'Read the CLI Reference',
       alt: 'The Mailmask interactive CLI menu',
-      terminalTitle: 'mail — mailmask — 80×24',
+      terminalTitle: 'mail — npx mailmask — 80×24',
       output: [
         '╭────────────────────────────────────────────────╮',
         '│                    Mailmask                    │',
@@ -174,7 +174,7 @@ function Home() {
       linkTo: '/docs/getting-started/deployment/',
       linkLabel: 'Deploy to Cloudflare',
       alt: 'A Mailmask deployment to Cloudflare Workers from the CLI',
-      terminalTitle: 'mail — mailmask deploy — 80×30',
+      terminalTitle: 'mail — npx mailmask deploy — 80×30',
       output: [
         'INFO Checking authentication...',
         'INFO Authenticated.',
@@ -245,7 +245,7 @@ function Home() {
                 <span className={styles['termLine']}>&nbsp;</span>
                 <span className={styles['termLine']}><span className={styles['termDim']}># After &mdash; one alias per sign-up</span></span>
                 <span className={styles['termLine']}>
-                  $ mm alias add -d personal -e 30d -l &quot;Free trial&quot;
+                  $ npx mailmask alias add -d personal -e 30d -l &quot;Free trial&quot;
                 </span>
                 <span className={styles['termLine']}>
                   <span className={styles['termDim']}>INFO</span>
@@ -253,11 +253,11 @@ function Home() {
                   Created
                   {' '}
                   <span className={styles['termSafe']}>velvet-harbor-42@example.com</span>
-                  . Run &quot;mm deploy&quot; to apply.
+                  . Run &quot;npx mailmask deploy&quot; to apply.
                 </span>
                 <span className={styles['termLine']}>&nbsp;</span>
                 <span className={styles['termLine']}>
-                  $ mm deploy
+                  $ npx mailmask deploy
                 </span>
                 <span className={styles['termLine']}><span className={styles['termDim']}>&hellip;</span></span>
                 <span className={styles['termLine']}>

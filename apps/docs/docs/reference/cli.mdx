@@ -1,7 +1,7 @@
 ---
 id: cli
 title: CLI Reference
-description: Manage aliases, phone aliases, destinations, validation, wrangler.toml generation, and deployment with the mailmask (mm) command line tool.
+description: Manage aliases, phone aliases, destinations, validation, wrangler.toml generation, and deployment with npx mailmask or an optional global install.
 sidebar_position: 1
 keywords:
   - mailmask
@@ -34,18 +34,7 @@ Manage every <Terminology title="A stand-in address; mail still lands in your re
 ## Usage
 
 <Tabs groupId="install-state">
-  <TabItem value="mm" label="mm (installed)" default>
-
-    ```bash
-    # Interactive menu
-    mm
-
-    # Direct command
-    mm alias add -d personal
-    ```
-
-  </TabItem>
-  <TabItem value="npx" label="npx (no install)">
+  <TabItem value="npx" label="npx (no install)" default>
 
     ```bash
     # Interactive menu
@@ -56,23 +45,65 @@ Manage every <Terminology title="A stand-in address; mail still lands in your re
     ```
 
   </TabItem>
+  <TabItem value="global" label="Optional global install (mailmask / mm)">
+
+    ```bash
+    # Interactive menu
+    mm
+
+    # Direct command
+    mm alias add -d personal
+    ```
+
+  </TabItem>
 </Tabs>
 
-`mailmask` and `mm` are the same command. Inside a clone of the repository, `npm run manage` runs the CLI from source.
+Run `npx mailmask` directly without installing anything. If you prefer to install the package globally (`npm install -g mailmask`), `mailmask` and the short `mm` alias are available directly. Inside a clone of the repository, `npm run manage` runs the CLI from source.
 
 ## Interactive Menu
 
-Running `mm` with no arguments opens a menu with these sections:
+Running `npx mailmask` with no arguments opens a menu with these sections:
 
-- **Manage Aliases** — Create an <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, list them with their status, or modify one (enable, disable, change expiry, or remove).
-- **Manage Phone Aliases** — List each <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology> with its status, or modify one (enable, disable, change expiry, remove, or release). Adding numbers and providers uses direct commands.
-- **Manage Destinations** — Add, list, or remove a <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> inbox.
-- **Manage Notifiers** — Add an ntfy topic or a Reverse Proxy for ntfy context, and list or remove any notifier type. Use direct commands to add the other services or send tests.
-- **Settings** — Edit the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> name, <Terminology title="The domain every alias lives on" to="/docs/reference/terminology#cloudflare-and-deploy">base domain</Terminology>, <Terminology title="alias+anything@ still reaches alias@" to="/docs/reference/terminology#aliases-and-mail-flow">subaddressing</Terminology>, and alias headers.
+- **Manage Aliases** — Create an <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, list them with their status, or modify one: edit its label or address, change its <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>, enable or disable it, change its expiry, edit its allowed or blocked senders, or remove it.
+- **Manage Phone Aliases** — Add a <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology> (search for a number to buy, or use one the account already has), list them, or modify one: edit its label, change its destination, enable or disable it, change its expiry, edit its allowed or blocked senders, remove it and keep the number, or release the number.
+- **Manage Phone Providers** — Add a Telnyx or Plivo <Terminology title="The Telnyx or Plivo account that rents your numbers" to="/docs/reference/terminology#phone-aliases">phone provider</Terminology>, list them, modify one's name or keys, or remove one.
+- **Manage Destinations** — Add, list, modify, or remove a <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> inbox.
+- **Manage Notifiers** — Add an ntfy topic or a Reverse Proxy for ntfy context, list notifiers, or modify or remove one. Other notifier types and test notifications use the [notifier commands](#notifier-commands).
+- **Settings** — Edit the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> name, <Terminology title="The domain every alias lives on" to="/docs/reference/terminology#cloudflare-and-deploy">base domain</Terminology>, <Terminology title="alias+anything@ still reaches alias@" to="/docs/reference/terminology#aliases-and-mail-flow">subaddressing</Terminology>, alias headers, and sending from aliases.
 - **Deploy** — Run the full deploy, with guided <Terminology title="The key that lets the CLI deploy to your account" to="/docs/reference/terminology#cloudflare-and-deploy">API token</Terminology> setup.
+- **Switch Worker Folder** — Pick another worker folder (the current one is marked), create a new one, or go back.
+- **Manage Worker Folders** — Move old config files from the top-level `~/.config/mailmask/` folder into a worker folder, rename a worker folder, or delete one after confirming.
 - **Exit** — Close the CLI.
 
-Settings have no direct command, so outside the menu they are changed by editing `config.json`. Neither the menu nor the direct commands can change an existing <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>'s label, <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>, or sender rules, so those also need a hand edit.
+Aliases, phone aliases, phone providers, destinations, notifiers, settings, and worker folders can also be changed with the direct commands below.
+
+## Worker Folder Commands
+
+Keep several Mailmask configurations apart, one worker folder each (for example `~/.config/mailmask/<name>/`). Every resource and project command accepts `-c, --config <path>` (`--config <path>` on `phone search`) or `-w, --worker <name>` to target a specific config. Put `-w`/`-c` right after `mailmask` or at the end; between a group and its subcommand they're rejected. For example, `npx mailmask -w client-a alias list` and `npx mailmask alias list -w client-a` both work, but `npx mailmask alias -w client-a list` doesn't.
+
+Without either flag, a command uses the first `config.json` found (see [File Location](/docs/getting-started/configuration/#file-location)). When several worker folders exist, it prints which one it used. A `-w` name with no folder stops with `Worker folder "<name>" does not exist.` After a change, the deploy hint names the worker folder, such as `Run "npx mailmask deploy --worker client-a" to apply.`
+
+Worker folder names use 1 to 64 lowercase letters, digits, hyphens, or underscores, starting with a letter or digit. Windows reserved names such as `con` or `nul` aren't allowed. `create`, `migrate`, `rename`, and `delete` check the name first and stop with that rule when it doesn't fit.
+
+### `worker list`
+
+List every worker folder that contains a `config.json`, one per line as `name  path`. The folder commands use when you pass neither `-w` nor `-c` ends with `(current)`.
+
+### `worker create <name>`
+
+Create a worker folder with a starter `config.json` from the bundled sample. Its `worker_name` is set to the folder name with `_` turned into `-` (so `client_a` gets `client-a`) when that makes a valid Worker name; otherwise it keeps the sample's name.
+
+### `worker migrate [target]`
+
+Move old config files (`config.json`, `.env`, `wrangler.toml`, `.wrangler`) from the top-level `~/.config/mailmask/` folder into a worker folder without overwriting existing files. Defaults to `default` when `[target]` is omitted. If the target folder already has a `config.json` or a `.env`, every file stays at the root and the CLI names the file that was in the way, so a `config.json` and its `.env` always stay together.
+
+### `worker rename <old> <new>`
+
+Rename a worker folder without overwriting another folder.
+
+### `worker delete <name>`
+
+Delete a named worker folder and every file in it, including its `.env` with the Cloudflare API token and any other secrets. The Worker you deployed stays on Cloudflare. Prompts for confirmation in interactive terminals, and the prompt marks the folder that is currently in use; pass `-y, --yes` to skip the prompt (required in non-interactive mode).
 
 ## Alias Commands
 
@@ -91,6 +122,23 @@ Create an <Terminology title="A stand-in address; mail still lands in your real 
 | `-e, --expires <when>`     | Expiry: `30m`, `12h`, `7d`, `4w`, an ISO date, or `never`.      |
 | `--allow <senders>`        | Comma-separated senders allowed to write, such as `*@shop.com`. |
 | `--block <senders>`        | Comma-separated senders to refuse.                              |
+
+### `alias edit <address>`
+
+Change an <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> in one step. Pass only the flags you want to change.
+
+| Flag                          | Description                                                |
+|-------------------------------|------------------------------------------------------------|
+| `-a, --address <new-address>` | New address (the part before the `@`).                     |
+| `-d, --destination <name>`    | New destination to forward to.                             |
+| `-l, --label <label>`         | New label. `""` clears it.                                 |
+| `--clear-label`               | Clear the label.                                           |
+| `--enable` / `--disable`      | Turn the alias on or off.                                  |
+| `-e, --expires <when>`        | Expiry: `30m`, `12h`, `7d`, `4w`, an ISO date, or `never`. |
+| `--allow <senders>`           | Comma-separated senders allowed to write.                  |
+| `--clear-allow`               | Clear the allowed senders.                                 |
+| `--block <senders>`           | Comma-separated senders to refuse.                         |
+| `--clear-block`               | Clear the blocked senders.                                 |
 
 ### `alias list`
 
@@ -118,6 +166,17 @@ Add a <Terminology title="Your real inbox, where an alias's mail ends up" to="/d
 
 The address is saved in lowercase, and the command refuses a name or address that another <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> already uses. Add `--phone <number>` to save the real number that phone aliases text.
 
+### `destination edit <name>`
+
+Change a <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>. Renaming it updates every alias and phone alias that forwards to it.
+
+| Flag                    | Description                                   |
+|-------------------------|-----------------------------------------------|
+| `-n, --name <new-name>` | New destination name.                         |
+| `-e, --email <email>`   | New real inbox address.                       |
+| `-p, --phone <number>`  | New real phone number, or `none` to clear it. |
+| `--clear-phone`         | Clear the phone number.                       |
+
 ### `destination phone <name> <number>`
 
 Set the real phone number of a <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>, such as `+15550100199`, or pass `none` to clear it. Clearing is refused while a <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology> still forwards to it.
@@ -144,6 +203,20 @@ Add a Telnyx account. Requires `--api-key <key>` and `--public-key <key>`, the b
 
 Add a Plivo account. Requires `--auth-id <id>` and `--auth-token <token>`.
 
+### `phone provider edit <name>`
+
+Change a <Terminology title="The Telnyx or Plivo account that rents your numbers" to="/docs/reference/terminology#phone-aliases">phone provider</Terminology>. Renaming it updates every phone alias that uses it.
+
+| Flag                    | Description                                        |
+|-------------------------|----------------------------------------------------|
+| `-n, --name <new-name>` | New provider name.                                 |
+| `--api-key <key>`       | Telnyx API key.                                    |
+| `--public-key <key>`    | Telnyx public key for webhook signatures (base64). |
+| `--countries <codes>`   | Telnyx country codes, such as `US,CA`.             |
+| `--clear-countries`     | Clear the Telnyx country limit.                    |
+| `--auth-id <id>`        | Plivo auth ID.                                     |
+| `--auth-token <token>`  | Plivo auth token.                                  |
+
 ### `phone provider check <name>`
 
 Read the account with the saved credentials and fail when the provider refuses them. It changes nothing on the account.
@@ -151,6 +224,8 @@ Read the account with the saved credentials and fail when the provider refuses t
 ### `phone provider connect`
 
 Point every <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology> number at the deployed <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>, the same step `deploy` runs last.
+
+Without a `base_domain`, it reads the Worker's `workers.dev` address with `CLOUDFLARE_API_TOKEN`, plus `CLOUDFLARE_ACCOUNT_ID` when the token reaches more than one account. It stops when the account has no `workers.dev` subdomain yet.
 
 ### `phone provider list` and `phone provider remove <name>`
 
@@ -175,7 +250,7 @@ Create a <Terminology title="A rented number that forwards its texts to you" to=
 | `-p, --provider <name>`    | Phone provider that rents the number. Required.                                      |
 | `-d, --destination <name>` | Destination whose `phone` receives the texts. Required.                              |
 | `--buy`                    | Buy the number first, which charges the provider account. Requires `--yes`.          |
-| `--yes`                    | Confirms the purchase that `--buy` makes.                                            |
+| `--yes`                    | Confirms the purchase that `--buy` makes. There is no `-y` short form.               |
 | `-l, --label <label>`      | Where you used this number.                                                          |
 | `-e, --expires <when>`     | Expiry: `30m`, `12h`, `7d`, `4w`, an ISO date, or `never`.                           |
 | `--allow <senders>`        | Comma-separated numbers or sender names allowed to text, such as `+1555*` or `ACME`. |
@@ -184,6 +259,22 @@ Create a <Terminology title="A rented number that forwards its texts to you" to=
 ### `phone list`
 
 Print one line per <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology> with its number, provider, destination, status, and label, separated by tabs.
+
+### `phone edit <number>`
+
+Change a <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology> in one step. Pass only the flags you want to change.
+
+| Flag                       | Description                                                |
+|----------------------------|------------------------------------------------------------|
+| `-d, --destination <name>` | New destination whose `phone` receives the texts.          |
+| `-l, --label <label>`      | New label. `""` clears it.                                 |
+| `--clear-label`            | Clear the label.                                           |
+| `--enable` / `--disable`   | Turn the phone alias on or off.                            |
+| `-e, --expires <when>`     | Expiry: `30m`, `12h`, `7d`, `4w`, an ISO date, or `never`. |
+| `--allow <senders>`        | Comma-separated numbers or sender names allowed to text.   |
+| `--clear-allow`            | Clear the allowed senders.                                 |
+| `--block <senders>`        | Comma-separated numbers or sender names to drop.           |
+| `--clear-block`            | Clear the blocked senders.                                 |
 
 ### `phone enable <number>`, `phone disable <number>`, and `phone expire <number> <when>`
 
@@ -195,7 +286,7 @@ Delete a <Terminology title="A rented number that forwards its texts to you" to=
 
 ### `phone release <number>`
 
-Give the number back to the provider and delete its <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology>. It requires `--yes`, because a released number cannot be got back.
+Give the number back to the provider and delete its <Terminology title="A rented number that forwards its texts to you" to="/docs/reference/terminology#phone-aliases">phone alias</Terminology>. It requires `--yes` (there is no `-y` short form), because a released number cannot be got back.
 
 ## Notifier Commands
 
@@ -245,6 +336,25 @@ Add a Telegram bot destination. Requires `--bot-token <token>` and `--chat-id <i
 
 Add a generic webhook that receives Mailmask's versioned JSON payload. Requires `--url <url>`; add `--token <token>` to send bearer authentication.
 
+### `notifier edit <name>`
+
+Change a notifier's name or its type's fields. Only the flags that fit the notifier's type apply.
+
+| Flag                                       | Description                                                 |
+|--------------------------------------------|-------------------------------------------------------------|
+| `-n, --name <new-name>`                    | New notifier name.                                          |
+| `--url <url>`                              | Endpoint, server, or webhook URL.                           |
+| `--urls <urls>` / `--clear-urls`           | Apprise notification URLs, or clear them.                   |
+| `--webhook-url <url>`                      | Discord or Slack webhook URL.                               |
+| `--from <email>` / `--to <email>`          | Email notifier sender and recipient.                        |
+| `--token <token>` / `--clear-token`        | Access, context, or bearer token, or clear an optional one. |
+| `--homeserver-url <url>`                   | Matrix homeserver URL.                                      |
+| `--room-id <id>`                           | Matrix room ID.                                             |
+| `--access-token <token>`                   | Matrix access token.                                        |
+| `--server <url>` / `--topic <topic>`       | ntfy server URL and topic.                                  |
+| `--user-key <key>` / `--app-token <token>` | Pushover user or group key and application token.           |
+| `--bot-token <token>` / `--chat-id <id>`   | Telegram bot token and chat ID.                             |
+
 ### `notifier list`
 
 Print each notifier name and type, separated by tabs.
@@ -258,6 +368,24 @@ Remove a notifier.
 Send Mailmask's standard test notification through the named HTTP notifier. The request has the same service-specific shape and 10-second timeout used by the Worker, and a non-success HTTP status makes the command fail.
 
 An email notifier cannot be sent from this command because the local Node.js process has no access to a deployed Worker's Cloudflare `send_email` binding. The command reports that limit. See [Email notification setup](/docs/features/notifications/#email) for how to verify it after deployment.
+
+## Settings Commands
+
+### `settings show`
+
+Print each setting and its value, separated by tabs.
+
+### `settings edit`
+
+Change one or more settings. Pass at least one flag.
+
+| Flag                          | Description                                                                          |
+|-------------------------------|--------------------------------------------------------------------------------------|
+| `--worker-name <name>`        | Cloudflare Worker name.                                                              |
+| `--base-domain <domain>`      | Email domain, the part after the `@`. `""` removes it, so deploy uses `workers.dev`. |
+| `--subaddressing <state>`     | Treat `alias+tag@` as `alias@`: `on` or `off`.                                       |
+| `--add-alias-headers <state>` | Add `X-Mailmask-Alias` headers: `on` or `off`.                                       |
+| `--send-from-aliases <state>` | Send and reply from aliases: `on` or `off`.                                          |
 
 ## Project Commands
 
@@ -275,10 +403,8 @@ The generated `wrangler.toml` has no `account_id`, which only `deploy` adds. To 
 
 Validate, register destinations, publish the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> with its <Terminology title="Your Worker's own web addresses" to="/docs/reference/terminology#cloudflare-and-deploy">custom domains</Terminology>, keep a <Terminology title="Sends one alias's mail to Mailmask" to="/docs/reference/terminology#cloudflare-and-deploy">routing rule</Terminology> for each enabled alias, and point every phone alias number at the Worker. See [Deployment](/docs/getting-started/deployment/#what-deploy-does) for each step.
 
-The direct command reads `CLOUDFLARE_API_TOKEN` from the environment or a `.env` file. It exits with a non-zero code instead of prompting when the token is missing or invalid.
-
-At startup, the CLI loads only the first `.env` file it finds, checking the working directory, then the project root, then the config directory. A token in a later file is ignored, except that `deploy` still reads the config directory's `.env` when no token was loaded.
+The direct command reads `CLOUDFLARE_API_TOKEN` from the `.env` next to the active `config.json`, then your shell (see [File Location](/docs/getting-started/configuration/#file-location)), and exits with a non-zero code instead of prompting when the token is missing or invalid.
 
 :::info
-Every command that changes the <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> only edits the local file. Run `mm deploy` to apply changes to Cloudflare.
+Every command that changes the <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> only edits the local file. Run `npx mailmask deploy` to apply changes to Cloudflare.
 :::

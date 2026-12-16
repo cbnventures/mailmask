@@ -1,4 +1,4 @@
-import type { Lib_Schema_ConfigSchema } from '../../lib/schema.d.ts';
+import type { Lib_Schema_ConfigSchema, Lib_Schema_SettingsConfig } from '../../lib/schema.d.ts';
 import type { Shared_RouteDecision } from '../../shared.d.ts';
 
 /**
@@ -58,6 +58,15 @@ export type Tests_Worker_Router_ResolveRoute_IgnoresCaseAndStripsSubaddressTags_
  * @since 0.0.1
  */
 export type Tests_Worker_Router_ResolveRoute_RefusesDisabledExpiredAndForeignRecipients_Config = { [Key in keyof Lib_Schema_ConfigSchema]: Lib_Schema_ConfigSchema[Key] };
+
+/**
+ * Tests - Worker - Router - Resolve Route - Rejects Every Recipient Without A Custom Domain.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Worker_Router_ResolveRoute_RejectsEveryRecipientWithoutACustomDomain_Config = { [Key in keyof Lib_Schema_ConfigSchema]: Lib_Schema_ConfigSchema[Key] };
+
+export type Tests_Worker_Router_ResolveRoute_RejectsEveryRecipientWithoutACustomDomain_SettingsWithoutDomain = { [Key in keyof Lib_Schema_SettingsConfig]: Lib_Schema_SettingsConfig[Key] };
 
 /**
  * Tests - Worker - Router - Resolve Route - Rejects Unknown Recipients And Refusals Instead Of Forwarding Them.

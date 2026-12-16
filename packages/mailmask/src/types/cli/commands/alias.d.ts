@@ -164,3 +164,68 @@ export type Cli_Commands_Alias_SetAliasExpiry_Config = { [Key in keyof Lib_Schem
 export type Cli_Commands_Alias_SetAliasExpiry_Alias = { [Key in keyof Lib_Schema_AliasConfig]: Lib_Schema_AliasConfig[Key] };
 
 export type Cli_Commands_Alias_SetAliasExpiry_ExpiresAt = string | undefined;
+
+/**
+ * CLI - Commands - Alias - Update Alias.
+ *
+ * @since 1.3.0
+ */
+export type Cli_Commands_Alias_UpdateAlias_ConfigPath = string;
+
+export type Cli_Commands_Alias_UpdateAlias_Address = string;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_Address = string | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_Destination = string | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_Label = string | null | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_Enabled = boolean | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_Expires = string | null | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_SenderPattern = string;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_AllowedSenders = Cli_Commands_Alias_UpdateAlias_Updates_SenderPattern[] | null | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates_BlockedSenders = Cli_Commands_Alias_UpdateAlias_Updates_SenderPattern[] | null | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Updates = {
+  address?: Cli_Commands_Alias_UpdateAlias_Updates_Address;
+  destination?: Cli_Commands_Alias_UpdateAlias_Updates_Destination;
+  label?: Cli_Commands_Alias_UpdateAlias_Updates_Label;
+  enabled?: Cli_Commands_Alias_UpdateAlias_Updates_Enabled;
+  expires?: Cli_Commands_Alias_UpdateAlias_Updates_Expires;
+  allowedSenders?: Cli_Commands_Alias_UpdateAlias_Updates_AllowedSenders;
+  blockedSenders?: Cli_Commands_Alias_UpdateAlias_Updates_BlockedSenders;
+};
+
+export type Cli_Commands_Alias_UpdateAlias_Returns = { [Key in keyof Lib_Schema_AliasConfig]: Lib_Schema_AliasConfig[Key] };
+
+export type Cli_Commands_Alias_UpdateAlias_Config = { [Key in keyof Lib_Schema_ConfigSchema]: Lib_Schema_ConfigSchema[Key] };
+
+export type Cli_Commands_Alias_UpdateAlias_AliasIndex = number;
+
+export type Cli_Commands_Alias_UpdateAlias_ExistingAlias = Lib_Schema_AliasConfig | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_NextAddress = string;
+
+export type Cli_Commands_Alias_UpdateAlias_Destination = string;
+
+export type Cli_Commands_Alias_UpdateAlias_Label = string | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Enabled = boolean;
+
+export type Cli_Commands_Alias_UpdateAlias_ExpiresAt = string | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_AllowedSender = string;
+
+export type Cli_Commands_Alias_UpdateAlias_AllowedSenders = Cli_Commands_Alias_UpdateAlias_AllowedSender[] | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_BlockedSender = string;
+
+export type Cli_Commands_Alias_UpdateAlias_BlockedSenders = Cli_Commands_Alias_UpdateAlias_BlockedSender[] | undefined;
+
+export type Cli_Commands_Alias_UpdateAlias_Candidate = Record<string, unknown>;
+
+export type Cli_Commands_Alias_UpdateAlias_UpdatedAlias = { [Key in keyof Lib_Schema_AliasConfig]: Lib_Schema_AliasConfig[Key] };

@@ -1,3 +1,6 @@
+import { spawnSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
+
 import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
@@ -5,6 +8,11 @@ import {
 import { Runner as CloudflareAdapter } from '../../lib/cloudflare.js';
 
 import type {
+  Tests_Lib_Cloudflare_Adapter_DeploysTheWorkerWithTheTokenOnlyInWranglersEnvironment_PreviousToken,
+  Tests_Lib_Cloudflare_Adapter_ListsEveryAccountPageByPage_Accounts,
+  Tests_Lib_Cloudflare_Adapter_ListsEveryAccountPageByPage_FetchSpy,
+  Tests_Lib_Cloudflare_Adapter_ListsEveryAccountPageByPage_Page,
+  Tests_Lib_Cloudflare_Adapter_ListsTheWorkerDomainsOfTheWholeAccountWithoutAZone_FetchSpy,
   Tests_Lib_Cloudflare_Adapter_OnboardsTheDomainToEmailSendingAndAddsOnlyMissingRecords_FetchSpy,
   Tests_Lib_Cloudflare_Adapter_OnboardsTheDomainToEmailSendingAndAddsOnlyMissingRecords_Method,
   Tests_Lib_Cloudflare_Adapter_OnboardsTheDomainToEmailSendingAndAddsOnlyMissingRecords_Onboarded,
@@ -13,16 +21,32 @@ import type {
   Tests_Lib_Cloudflare_Adapter_OnboardsTheDomainToEmailSendingAndAddsOnlyMissingRecords_ZoneRecords,
   Tests_Lib_Cloudflare_Adapter_ProbesBillingReadOnlyWhenAsked_FetchSpy,
   Tests_Lib_Cloudflare_Adapter_ProbesEmailSendingAndDnsPermissionsOnlyWhenAsked_FetchSpy,
+  Tests_Lib_Cloudflare_Adapter_ProbesOnlyAccountPermissionsWithoutAZone_FetchSpy,
   Tests_Lib_Cloudflare_Adapter_ReadsAccountResources_FetchSpy,
   Tests_Lib_Cloudflare_Adapter_ReadsAccountResources_Zone,
   Tests_Lib_Cloudflare_Adapter_ReadsRoutingRulesAsMailmaskRules_Rules,
   Tests_Lib_Cloudflare_Adapter_ReadsTheCatchAllWorkers_CatchAll,
+  Tests_Lib_Cloudflare_Adapter_ReadsTheWorkersDevSubdomainAndReportsAMissingOneAsUndefined_Url,
   Tests_Lib_Cloudflare_Adapter_ReadsTheWorkersPlanFromTheAccountSubscriptions_Plan,
+  Tests_Lib_Cloudflare_Adapter_RejectsATokenThatNeitherTheUserEndpointNorAnyAccountEndpointAcceptsAsActive_Url,
   Tests_Lib_Cloudflare_Adapter_ReportsAnUnreadableWorkersPlanAsUnknown_Plan,
+  Tests_Lib_Cloudflare_Adapter_StopsListingAccountsAtTheTotalPageCountOrThePageCap_FetchSpy,
   Tests_Lib_Cloudflare_Adapter_TreatsATokenCheckThatCannotReachCloudflareAsInvalid_Valid,
+  Tests_Lib_Cloudflare_Adapter_VerifiesAnAccountTokenAtTheAccountEndpointWhenTheUserEndpointRejectsIt_FetchSpy,
+  Tests_Lib_Cloudflare_Adapter_VerifiesAnAccountTokenAtTheAccountEndpointWhenTheUserEndpointRejectsIt_Url,
+  Tests_Lib_Cloudflare_Adapter_VerifiesAnAccountTokenAtTheAccountEndpointWhenTheUserEndpointRejectsIt_Valid,
+  Tests_Lib_Cloudflare_Adapter_VerifiesAUserTokenAtTheUserEndpointWithoutListingAccounts_FetchSpy,
+  Tests_Lib_Cloudflare_Adapter_VerifiesAUserTokenAtTheUserEndpointWithoutListingAccounts_Valid,
   Tests_Lib_Cloudflare_CloudflareResponse_Result,
   Tests_Lib_Cloudflare_CloudflareResponse_Returns,
+  Tests_Lib_Cloudflare_NodeChildProcess_SpawnSyncMock,
 } from '../../types/tests/lib/cloudflare.test.d.ts';
+
+vi.mock('node:child_process', () => {
+  const spawnSyncMock: Tests_Lib_Cloudflare_NodeChildProcess_SpawnSyncMock = vi.fn();
+
+  return { spawnSync: spawnSyncMock };
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -356,6 +380,152 @@ describe('adapter', () => {
     return;
   });
 
+  it('probes only account permissions without a zone', async () => {
+    const fetchSpy: Tests_Lib_Cloudflare_Adapter_ProbesOnlyAccountPermissionsWithoutAZone_FetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({
+      success: false,
+      errors: [{
+        code: 10000,
+        message: 'Authentication error',
+      }],
+      result: null,
+    }), { status: 403 }));
+
+    await expect(CloudflareAdapter.findMissingPermissions('token', undefined, 'account-id', true)).resolves.toEqual(['Account > Workers Scripts > Edit']);
+
+    expect(fetchSpy.mock.calls.map((call) => String(call[0]))).toEqual(['https://api.cloudflare.com/client/v4/accounts/account-id/workers/scripts']);
+
+    return;
+  });
+
+  it('lists the worker domains of the whole account without a zone', async () => {
+    const fetchSpy: Tests_Lib_Cloudflare_Adapter_ListsTheWorkerDomainsOfTheWholeAccountWithoutAZone_FetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => cloudflareResponse([{
+      hostname: 'mail.example.com',
+      service: 'mailmask',
+    }]));
+
+    await expect(CloudflareAdapter.listWorkerDomains('token', 'account-id', undefined)).resolves.toEqual([{
+      hostname: 'mail.example.com',
+      workerName: 'mailmask',
+    }]);
+
+    expect(fetchSpy.mock.calls.map((call) => String(call[0]))).toEqual(['https://api.cloudflare.com/client/v4/accounts/account-id/workers/domains']);
+
+    return;
+  });
+
+  it('lists every account page by page', async () => {
+    const fetchSpy: Tests_Lib_Cloudflare_Adapter_ListsEveryAccountPageByPage_FetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const page: Tests_Lib_Cloudflare_Adapter_ListsEveryAccountPageByPage_Page = Number(new URL(String(input)).searchParams.get('page') ?? '1');
+
+      if (page === 1) {
+        return cloudflareResponse(Array.from({ length: 50 }, (_unused, index) => ({
+          id: String(index + 1).padStart(32, '0'),
+          name: `Account ${String(index + 1)}`,
+        })));
+      }
+
+      return cloudflareResponse([{
+        id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        name: 'Account 51',
+      }]);
+    });
+    const accounts: Tests_Lib_Cloudflare_Adapter_ListsEveryAccountPageByPage_Accounts = await CloudflareAdapter.listAccounts('token');
+
+    expect(accounts).toHaveLength(51);
+
+    expect(accounts[50]).toEqual({
+      id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      name: 'Account 51',
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    return;
+  });
+
+  it('stops listing accounts at the total page count or the page cap', async () => {
+    const fetchSpy: Tests_Lib_Cloudflare_Adapter_StopsListingAccountsAtTheTotalPageCountOrThePageCap_FetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({
+      success: true,
+      errors: [],
+      result: Array.from({ length: 50 }, (_unused, index) => ({
+        id: String(index + 1).padStart(32, '0'),
+        name: `Account ${String(index + 1)}`,
+      })),
+      result_info: { total_pages: 1 },
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }));
+
+    await expect(CloudflareAdapter.listAccounts('token')).resolves.toHaveLength(50);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    fetchSpy.mockImplementation(async () => cloudflareResponse(Array.from({ length: 50 }, (_unused, index) => ({
+      id: String(index + 1).padStart(32, '0'),
+      name: `Account ${String(index + 1)}`,
+    }))));
+
+    await expect(CloudflareAdapter.listAccounts('token')).rejects.toThrow('Stopped listing Cloudflare accounts after 100 pages because the list did not end.');
+
+    fetchSpy.mockImplementation(async () => cloudflareResponse([{
+      id: 'not-an-account-id',
+      name: 'Bad',
+    }]));
+
+    await expect(CloudflareAdapter.listAccounts('token')).rejects.toThrow();
+
+    return;
+  });
+
+  it('reads the workers dev subdomain and reports a missing one as undefined', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url: Tests_Lib_Cloudflare_Adapter_ReadsTheWorkersDevSubdomainAndReportsAMissingOneAsUndefined_Url = String(input);
+
+      if (url.endsWith('/accounts/account-1/workers/subdomain') === true) {
+        return cloudflareResponse({ subdomain: 'acme' });
+      }
+
+      if (url.endsWith('/accounts/account-4/workers/subdomain') === true) {
+        return new Response(JSON.stringify({
+          success: false,
+          errors: [],
+          result: null,
+        }), { status: 404 });
+      }
+
+      if (url.endsWith('/accounts/account-2/workers/subdomain') === true) {
+        return new Response(JSON.stringify({
+          success: false,
+          errors: [{
+            code: 10007,
+            message: 'This account does not have a workers.dev subdomain.',
+          }],
+          result: null,
+        }), { status: 404 });
+      }
+
+      return new Response(JSON.stringify({
+        success: false,
+        errors: [{
+          code: 10000,
+          message: 'Authentication error',
+        }],
+        result: null,
+      }), { status: 403 });
+    });
+
+    await expect(CloudflareAdapter.getWorkersSubdomain('token', 'account-1')).resolves.toBe('acme');
+
+    await expect(CloudflareAdapter.getWorkersSubdomain('token', 'account-2')).resolves.toBeUndefined();
+
+    await expect(CloudflareAdapter.getWorkersSubdomain('token', 'account-4')).resolves.toBeUndefined();
+
+    await expect(CloudflareAdapter.getWorkersSubdomain('token', 'account-3')).rejects.toThrow('Authentication error');
+
+    return;
+  });
+
   it('reads the workers plan from the account subscriptions', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => cloudflareResponse([
       {
@@ -416,6 +586,151 @@ describe('adapter', () => {
     const valid: Tests_Lib_Cloudflare_Adapter_TreatsATokenCheckThatCannotReachCloudflareAsInvalid_Valid = await CloudflareAdapter.verifyToken('token');
 
     expect(valid).toBe(false);
+
+    return;
+  });
+
+  it('verifies a user token at the user endpoint without listing accounts', async () => {
+    const fetchSpy: Tests_Lib_Cloudflare_Adapter_VerifiesAUserTokenAtTheUserEndpointWithoutListingAccounts_FetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input).endsWith('/user/tokens/verify') === true) {
+        return cloudflareResponse({ status: 'active' });
+      }
+
+      return new Response('Not found', { status: 404 });
+    });
+    const valid: Tests_Lib_Cloudflare_Adapter_VerifiesAUserTokenAtTheUserEndpointWithoutListingAccounts_Valid = await CloudflareAdapter.verifyToken('user-token');
+
+    expect(valid).toBe(true);
+
+    expect(fetchSpy.mock.calls.map((call) => String(call[0]))).toEqual(['https://api.cloudflare.com/client/v4/user/tokens/verify']);
+
+    return;
+  });
+
+  it('verifies an account token at the account endpoint when the user endpoint rejects it', async () => {
+    const fetchSpy: Tests_Lib_Cloudflare_Adapter_VerifiesAnAccountTokenAtTheAccountEndpointWhenTheUserEndpointRejectsIt_FetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url: Tests_Lib_Cloudflare_Adapter_VerifiesAnAccountTokenAtTheAccountEndpointWhenTheUserEndpointRejectsIt_Url = String(input);
+
+      if (url.endsWith('/user/tokens/verify') === true || url.endsWith('/accounts/00000000000000000000000000000001/tokens/verify') === true) {
+        return new Response(JSON.stringify({
+          success: false,
+          errors: [{
+            code: 1000,
+            message: 'Invalid API Token',
+          }],
+          result: null,
+        }), { status: 401 });
+      }
+
+      if (url.includes('/accounts?page=1') === true) {
+        return cloudflareResponse([
+          {
+            id: '00000000000000000000000000000001',
+            name: 'Other Account',
+          },
+          {
+            id: '00000000000000000000000000000002',
+            name: 'Owning Account',
+          },
+        ]);
+      }
+
+      if (url.endsWith('/accounts/00000000000000000000000000000002/tokens/verify') === true) {
+        return cloudflareResponse({ status: 'active' });
+      }
+
+      return new Response('Not found', { status: 404 });
+    });
+    const valid: Tests_Lib_Cloudflare_Adapter_VerifiesAnAccountTokenAtTheAccountEndpointWhenTheUserEndpointRejectsIt_Valid = await CloudflareAdapter.verifyToken('account-token');
+
+    expect(valid).toBe(true);
+
+    expect(fetchSpy.mock.calls.map((call) => String(call[0]))).toContain('https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000002/tokens/verify');
+
+    return;
+  });
+
+  it('rejects a token that neither the user endpoint nor any account endpoint accepts as active', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url: Tests_Lib_Cloudflare_Adapter_RejectsATokenThatNeitherTheUserEndpointNorAnyAccountEndpointAcceptsAsActive_Url = String(input);
+
+      if (url.endsWith('/user/tokens/verify') === true) {
+        return cloudflareResponse({ status: 'disabled' });
+      }
+
+      if (url.includes('/accounts?page=1') === true) {
+        return cloudflareResponse([{
+          id: '00000000000000000000000000000003',
+          name: 'Only Account',
+        }]);
+      }
+
+      if (url.endsWith('/accounts/00000000000000000000000000000003/tokens/verify') === true) {
+        return cloudflareResponse({ status: 'expired' });
+      }
+
+      return new Response('Not found', { status: 404 });
+    });
+
+    await expect(CloudflareAdapter.verifyToken('dead-token')).resolves.toBe(false);
+
+    return;
+  });
+
+  it('deploys the worker with the token only in wranglers environment', () => {
+    const previousToken: Tests_Lib_Cloudflare_Adapter_DeploysTheWorkerWithTheTokenOnlyInWranglersEnvironment_PreviousToken = process.env['CLOUDFLARE_API_TOKEN'];
+
+    Reflect.set(process.env, 'CLOUDFLARE_API_TOKEN', 'shell-token');
+
+    try {
+      vi.mocked(spawnSync).mockReturnValue({
+        pid: 1,
+        output: [],
+        stdout: '',
+        stderr: '',
+        status: 0,
+        signal: null,
+      });
+
+      CloudflareAdapter.deployWorker('/tmp/wrangler.toml', 'deploy-token');
+
+      expect(spawnSync).toHaveBeenLastCalledWith(process.execPath, expect.arrayContaining([
+        'deploy',
+        '--config',
+        '/tmp/wrangler.toml',
+      ]), expect.objectContaining({
+        env: expect.objectContaining({ CLOUDFLARE_API_TOKEN: 'deploy-token' }),
+      }));
+
+      // Wrangler loads .env and .env.local from its working folder, so it must run in the
+      // wrangler.toml folder, never the folder the user ran the CLI from.
+      expect(vi.mocked(spawnSync)).toHaveBeenLastCalledWith(process.execPath, expect.any(Array), expect.objectContaining({ cwd: resolve('/tmp') }));
+
+      CloudflareAdapter.deployWorker(join('relative-worker', 'wrangler.toml'), 'deploy-token');
+
+      expect(vi.mocked(spawnSync)).toHaveBeenLastCalledWith(process.execPath, expect.any(Array), expect.objectContaining({ cwd: resolve('relative-worker') }));
+
+      expect(process.env['CLOUDFLARE_API_TOKEN']).toBe('shell-token');
+
+      vi.mocked(spawnSync).mockReturnValue({
+        pid: 1,
+        output: [],
+        stdout: '',
+        stderr: '',
+        status: 1,
+        signal: null,
+      });
+
+      expect(() => CloudflareAdapter.deployWorker('/tmp/wrangler.toml', 'deploy-token')).toThrow('Worker deployment failed.');
+
+      expect(process.env['CLOUDFLARE_API_TOKEN']).toBe('shell-token');
+    } finally {
+      if (previousToken === undefined) {
+        Reflect.deleteProperty(process.env, 'CLOUDFLARE_API_TOKEN');
+      } else {
+        Reflect.set(process.env, 'CLOUDFLARE_API_TOKEN', previousToken);
+      }
+    }
 
     return;
   });

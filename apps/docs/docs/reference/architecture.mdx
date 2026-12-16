@@ -105,7 +105,7 @@ flowchart LR
     Rules --> CatchAll[Hand back a 1.0.0 catch-all]
 ```
 
-`src/cli/commands/deploy.ts` drives each step through the Cloudflare v4 API, and `src/cli/commands/generate.ts` writes `wrangler.toml` with `workers_dev` and `preview_urls` turned off, plus the Worker entry and config in `.wrangler/mailmask/`. Deploy never enables Email Routing or adds its mail records itself; the only DNS it touches comes from attaching the Worker's custom domains.
+`src/cli/commands/deploy.ts` drives each step through the Cloudflare v4 API, and `src/cli/commands/generate.ts` writes `wrangler.toml` with `workers_dev` turned off, or on when there is no base domain, plus the Worker entry and config in `.wrangler/mailmask/`. Deploy never enables Email Routing or adds its mail records itself; the only DNS it touches comes from attaching the Worker's custom domains.
 
 Custom domain and routing rule changes are planned before anything on Cloudflare changes, so a conflict such as a host owned by another Worker or the 200-rule limit stops deploy with nothing changed. Routing rules deploy creates carry `mailmask:` plus the Worker name in their name, which keeps several Mailmask Workers on one zone from touching each other's rules.
 

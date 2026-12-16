@@ -17,6 +17,7 @@ import {
   removePhoneAlias,
   setPhoneAliasEnabled,
   setPhoneAliasExpiry,
+  updatePhoneAlias,
 } from '../../../cli/commands/phone-alias.js';
 
 import type {
@@ -28,6 +29,8 @@ import type {
   Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_DisablesReDatesRemovesAndReleasesPhoneAliases_FetchSpy,
   Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_DisablesReDatesRemovesAndReleasesPhoneAliases_PhoneAliases,
   Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_RefusesUnownedNumbersAndDestinationsWithoutAPhone_FetchSpy,
+  Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_UpdatesEveryEditablePhoneAliasField_Cleared,
+  Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_UpdatesEveryEditablePhoneAliasField_Updated,
   Tests_Cli_Commands_PhoneAlias_TestConfigPath,
 } from '../../../types/tests/cli/commands/phone-alias.test.d.ts';
 
@@ -267,6 +270,83 @@ describe('phone alias commands', () => {
     expect(listPhoneAliases(testConfigPath)).toHaveLength(0);
 
     expect(() => removePhoneAlias(testConfigPath, '+15550100100')).toThrow('does not exist');
+
+    return;
+  });
+
+  it('updates every editable phone alias field', () => {
+    writeFileSync(testConfigPath, JSON.stringify({
+      ...baseConfig,
+      destinations: [
+        {
+          name: 'personal',
+          email: 'me@inbox.test',
+          phone: '+15550100300',
+        },
+        {
+          name: 'work',
+          email: 'work@inbox.test',
+          phone: '+15550100301',
+        },
+        {
+          name: 'inbox-only',
+          email: 'other@inbox.test',
+        },
+        {
+          name: 'same-number',
+          email: 'same@inbox.test',
+          phone: '+15550100100',
+        },
+      ],
+      phone_aliases: [{
+        number: '+15550100100',
+        provider: 'telnyx',
+        destination: 'personal',
+        label: 'Old label',
+        enabled: true,
+      }],
+    }));
+
+    const updated: Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_UpdatesEveryEditablePhoneAliasField_Updated = updatePhoneAlias(testConfigPath, '+1 555 010 0100', {
+      destination: 'work',
+      label: 'New label',
+      enabled: false,
+      expires: '2027-01-01',
+      allowedSenders: ['+1555*'],
+      blockedSenders: ['SPAM'],
+    });
+
+    expect(updated).toStrictEqual({
+      number: '+15550100100',
+      provider: 'telnyx',
+      destination: 'work',
+      label: 'New label',
+      enabled: false,
+      expires_at: '2027-01-01T00:00:00.000Z',
+      allowed_senders: ['+1555*'],
+      blocked_senders: ['SPAM'],
+    });
+
+    const cleared: Tests_Cli_Commands_PhoneAlias_PhoneAliasCommands_UpdatesEveryEditablePhoneAliasField_Cleared = updatePhoneAlias(testConfigPath, '+15550100100', {
+      label: null,
+      expires: null,
+      allowedSenders: null,
+      blockedSenders: null,
+      enabled: true,
+    });
+
+    expect(cleared).toStrictEqual({
+      number: '+15550100100',
+      provider: 'telnyx',
+      destination: 'work',
+      enabled: true,
+    });
+
+    expect(() => updatePhoneAlias(testConfigPath, '+15550100100', { destination: 'inbox-only' })).toThrow('has no phone number');
+
+    expect(() => updatePhoneAlias(testConfigPath, '+15550100100', { destination: 'same-number' })).toThrow('own phone number');
+
+    expect(() => updatePhoneAlias(testConfigPath, '+15550100100', { destination: 'missing' })).toThrow('does not exist');
 
     return;
   });

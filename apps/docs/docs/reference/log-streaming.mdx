@@ -27,9 +27,9 @@ Watch every message your deployed <Terminology title="Mailmask itself, running o
 ## Requirements
 
 - **A repository clone** — The script lives in the repository, not in the published package.
-- **Wrangler login** — Run `npx wrangler login` once; the live stream uses that sign-in.
-- **`CLOUDFLARE_API_TOKEN`** — Set in a `.env` file in the project root, so the script can read the session expiry from the Cloudflare API. The script doesn't read the `.env` in your config directory, so a token the interactive deploy saved there has to be copied over.
-- **A `config.json`** — With `worker_name` and `base_domain` set, so the script knows which <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> to follow.
+- **`CLOUDFLARE_API_TOKEN`** — Read from the `.env` next to the chosen `config.json`, so the script can read the session expiry from the Cloudflare API. A token the interactive deploy saved there works as is; a shell variable is used only when that `.env` doesn't have the key. The script also hands this token, and the account it found, to Wrangler, so a token or `CLOUDFLARE_ACCOUNT_ID` exported in your shell can't take their place. `npm run tail` uses the same token; Workers Scripts: Edit already covers log streaming. A tail-only token needs Account > Workers Tail > Read, plus Zone > Zone > Read so the script can find the account from `base_domain`.
+- **The account without a base domain** — For a Worker on `workers.dev`, the script uses `CLOUDFLARE_ACCOUNT_ID` from the `.env` next to the chosen `config.json`, then your shell, else the only account the token reaches. With several accounts and no `CLOUDFLARE_ACCOUNT_ID`, it stops and lists them.
+- **A `config.json`** — With `worker_name` set, and `base_domain` when the Worker has one, so the script knows which <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> to follow.
 
 ## Usage
 
@@ -37,7 +37,15 @@ Watch every message your deployed <Terminology title="Mailmask itself, running o
 npm run tail
 ```
 
-The script finds `config.json` in the current directory, the project root, or your platform config directory. If it finds more than one, it asks which to use.
+The script picks `config.json` the same way the CLI does:
+
+1. `--config <path>` (or `-c`), when passed.
+2. `--worker <name>` (or `-w`), the worker folder `~/.config/mailmask/<name>/`, when passed.
+3. Otherwise it looks in the current directory, the project root, the top-level `~/.config/mailmask/` folder, and each worker folder, and asks which <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> to tail when it finds more than one.
+
+```bash
+npm run tail -- --worker client-a
+```
 
 ## Output
 

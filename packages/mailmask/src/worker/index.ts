@@ -10,6 +10,7 @@ import type {
   Worker_Index_CreateWorker_Email_Message,
   Worker_Index_CreateWorker_Email_Returns,
   Worker_Index_CreateWorker_EmailMessageConstructor,
+  Worker_Index_CreateWorker_Fetch_BaseDomain,
   Worker_Index_CreateWorker_Fetch_Context,
   Worker_Index_CreateWorker_Fetch_Env,
   Worker_Index_CreateWorker_Fetch_MethodNotAllowedBody,
@@ -46,12 +47,17 @@ function createWorker(rawConfig: Worker_Index_CreateWorker_RawConfig, emailMessa
   return {
     async fetch(request: Worker_Index_CreateWorker_Fetch_Request, env?: Worker_Index_CreateWorker_Fetch_Env, context?: Worker_Index_CreateWorker_Fetch_Context): Worker_Index_CreateWorker_Fetch_Returns {
       const requestUrl: Worker_Index_CreateWorker_Fetch_RequestUrl = new URL(request['url']);
+      const baseDomain: Worker_Index_CreateWorker_Fetch_BaseDomain = (result['success'] === true) ? result['data']['settings']['base_domain'] : undefined;
 
-      // Deploy attaches the www host too, so send it to the bare domain with the path and query intact.
-      if (result['success'] === true && requestUrl['hostname'] === `www.${result['data']['settings']['base_domain']}`) {
+      // Deploy attaches the www host too, so send it to the bare domain with the path and query intact. Without a base domain there is no www host.
+      if (
+        baseDomain !== undefined
+        && baseDomain !== ''
+        && requestUrl['hostname'] === `www.${baseDomain}`
+      ) {
         const redirectUrl: Worker_Index_CreateWorker_Fetch_RedirectUrl = new URL(requestUrl['href']);
 
-        Reflect.set(redirectUrl, 'hostname', result['data']['settings']['base_domain']);
+        Reflect.set(redirectUrl, 'hostname', baseDomain);
 
         return Response.redirect(redirectUrl['href'], 301);
       }

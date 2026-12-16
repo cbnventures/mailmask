@@ -5,8 +5,10 @@ import { Runner as NotifierRegistry } from './notifiers/registry.js';
 import {
   LIB_REGEX_ALIAS_ADDRESS,
   LIB_REGEX_BASE_DOMAIN,
+  LIB_REGEX_CLOUDFLARE_ACCOUNT_ID,
   LIB_REGEX_COUNTRY_CODE,
   LIB_REGEX_DESTINATION_NAME,
+  LIB_REGEX_DNS_LABEL,
   LIB_REGEX_EMAIL_ADDRESS,
   LIB_REGEX_PHONE_NUMBER,
   LIB_REGEX_PHONE_SENDER_PATTERN,
@@ -254,14 +256,19 @@ const notifierSchema = NotifierRegistry['schema'];
 /**
  * Lib - Schema - Settings Schema.
  *
- * Validates global settings such as the Worker name, the email domain,
+ * Validates global settings such as the Worker name, the optional email domain,
  * subaddressing, alias headers, and whether you can send and reply from aliases.
  *
  * @since 1.2.0
  */
 const settingsSchema = z.object({
   worker_name: z.string().min(1).regex(LIB_REGEX_WORKER_NAME, { message: 'Worker name must contain only lowercase alphanumeric characters and hyphens, and cannot start or end with a hyphen' }),
-  base_domain: z.string().min(1).regex(LIB_REGEX_BASE_DOMAIN, { message: 'Base domain must be a valid domain name (lowercase alphanumeric characters, hyphens, and dots)' }),
+
+  // Empty or absent means no custom domain: the Worker runs on its workers.dev address and email aliases stay inactive.
+  base_domain: z.union([
+    z.literal(''),
+    z.string().regex(LIB_REGEX_BASE_DOMAIN, { message: 'Base domain must be a valid domain name (lowercase alphanumeric characters, hyphens, and dots)' }),
+  ]).optional(),
   subaddressing: z.boolean(),
   add_alias_headers: z.boolean(),
   send_from_aliases: z.boolean().optional(),
@@ -433,6 +440,9 @@ const cloudflareEnvelopeSchema = z.object({
     message: z.string(),
   })).nullish(),
   result: z.unknown(),
+  result_info: z.object({
+    total_pages: z.number().int().optional(),
+  }).nullish(),
 });
 
 /**
@@ -594,6 +604,43 @@ const cloudflareSubscriptionsSchema = z.array(z.object({
 }));
 
 /**
+ * Lib - Schema - Cloudflare Accounts Schema.
+ *
+ * Validates the accounts an API token can reach, so a deploy without a custom
+ * domain can find the account to run the Worker in.
+ *
+ * @since 1.3.0
+ */
+const cloudflareAccountsSchema = z.array(z.object({
+  id: z.string().regex(LIB_REGEX_CLOUDFLARE_ACCOUNT_ID),
+  name: z.string().catch(''),
+}));
+
+/**
+ * Lib - Schema - Cloudflare Token Verify Schema.
+ *
+ * Validates the token verify result, whose status tells an active token from a
+ * disabled or expired one.
+ *
+ * @since 1.3.0
+ */
+const cloudflareTokenVerifySchema = z.object({
+  status: z.string(),
+});
+
+/**
+ * Lib - Schema - Cloudflare Workers Subdomain Schema.
+ *
+ * Validates the account's workers.dev subdomain, which names the free address
+ * a Worker without a custom domain is served on.
+ *
+ * @since 1.3.0
+ */
+const cloudflareWorkersSubdomainSchema = z.object({
+  subdomain: z.string().regex(LIB_REGEX_DNS_LABEL),
+});
+
+/**
  * Lib - Schema - DNS Over HTTPS Answer Schema.
  *
  * Validates a public resolver's JSON answer, of which the response code and each
@@ -612,6 +659,7 @@ const dnsOverHttpsAnswerSchema = z.object({
 export {
   aliasSchema,
   appriseNotifierSchema,
+  cloudflareAccountsSchema,
   cloudflareCatchAllSchema,
   cloudflareDestinationAddressesSchema,
   cloudflareDnsRecordsSchema,
@@ -621,7 +669,9 @@ export {
   cloudflareSendingSubdomainSchema,
   cloudflareSendingSubdomainsSchema,
   cloudflareSubscriptionsSchema,
+  cloudflareTokenVerifySchema,
   cloudflareWorkerDomainsSchema,
+  cloudflareWorkersSubdomainSchema,
   cloudflareZonesSchema,
   configSchema,
   destinationSchema,

@@ -95,3 +95,55 @@ export type Cli_Commands_PhoneProvider_RemovePhoneProvider_PhoneProviders = Arra
 export type Cli_Commands_PhoneProvider_RemovePhoneProvider_Filtered = Array<Lib_Schema_PhoneProviderConfig>;
 
 export type Cli_Commands_PhoneProvider_RemovePhoneProvider_ReferencingNumbers = string[];
+
+/**
+ * CLI - Commands - Phone Provider - Update Phone Provider.
+ *
+ * @since 1.3.0
+ */
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_ConfigPath = string;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Name = string;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_Name = string | undefined;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_ApiKey = string | undefined;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_PublicKey = string | undefined;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_DestinationCountry = string;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_DestinationCountries = Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_DestinationCountry[] | null | undefined;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_AuthId = string | undefined;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_AuthToken = string | undefined;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates = {
+  name?: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_Name;
+  api_key?: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_ApiKey;
+  public_key?: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_PublicKey;
+  destination_countries?: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_DestinationCountries;
+  auth_id?: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_AuthId;
+  auth_token?: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates_AuthToken;
+};
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Returns = Lib_Schema_PhoneProviderConfig & {};
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Config = { [Key in keyof Lib_Schema_ConfigSchema]: Lib_Schema_ConfigSchema[Key] };
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_PhoneProviders = Array<Lib_Schema_PhoneProviderConfig>;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_ProviderIndex = number;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_ExistingProvider = Lib_Schema_PhoneProviderConfig | undefined;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_NextName = string;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Candidate = Record<string, unknown>;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_DestinationCountry = string;
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_DestinationCountries = Cli_Commands_PhoneProvider_UpdatePhoneProvider_DestinationCountry[];
+
+export type Cli_Commands_PhoneProvider_UpdatePhoneProvider_Parsed = Lib_Schema_PhoneProviderConfig & {};

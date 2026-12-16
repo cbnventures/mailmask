@@ -25,7 +25,7 @@ The point of Mailmask is one alias per sign-up, store, and trial. That adds up. 
 
 ## How It Works
 
-- **One upload** — `mm deploy` writes your config beside a small entry file, and Wrangler packs both into a single Worker upload.
+- **One upload** — `npx mailmask deploy` writes your config beside a small entry file, and Wrangler packs both into a single Worker upload.
 - **Checked once** — The Worker validates the bundled config with the same schema the CLI uses when it starts, not on every message. A config that fails validation refuses mail instead of guessing.
 - **Still nothing stored** — There is no database or storage binding. Mail is forwarded in memory and never kept.
 

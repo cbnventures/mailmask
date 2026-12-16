@@ -20,9 +20,22 @@ import type {
   Cli_Commands_Destination_SetDestinationPhone_ConfigPath,
   Cli_Commands_Destination_SetDestinationPhone_Destination,
   Cli_Commands_Destination_SetDestinationPhone_Name,
+  Cli_Commands_Destination_SetDestinationPhone_NormalizedPhone,
   Cli_Commands_Destination_SetDestinationPhone_Phone,
   Cli_Commands_Destination_SetDestinationPhone_PhoneAliases,
   Cli_Commands_Destination_SetDestinationPhone_Returns,
+  Cli_Commands_Destination_UpdateDestination_Config,
+  Cli_Commands_Destination_UpdateDestination_ConfigPath,
+  Cli_Commands_Destination_UpdateDestination_DestinationIndex,
+  Cli_Commands_Destination_UpdateDestination_Email,
+  Cli_Commands_Destination_UpdateDestination_ExistingDestination,
+  Cli_Commands_Destination_UpdateDestination_Name,
+  Cli_Commands_Destination_UpdateDestination_NextName,
+  Cli_Commands_Destination_UpdateDestination_Parsed,
+  Cli_Commands_Destination_UpdateDestination_Phone,
+  Cli_Commands_Destination_UpdateDestination_PhoneAliases,
+  Cli_Commands_Destination_UpdateDestination_Returns,
+  Cli_Commands_Destination_UpdateDestination_Updates,
 } from '../../types/cli/commands/destination.d.ts';
 
 /**
@@ -145,7 +158,13 @@ function setDestinationPhone(configPath: Cli_Commands_Destination_SetDestination
 
     Reflect.deleteProperty(destination, 'phone');
   } else {
-    Reflect.set(destination, 'phone', destinationSchema.shape['phone'].parse(normalizePhoneNumber(phone)));
+    const normalizedPhone: Cli_Commands_Destination_SetDestinationPhone_NormalizedPhone = destinationSchema.shape['phone'].parse(normalizePhoneNumber(phone));
+
+    if ((config['phone_aliases'] ?? []).some((phoneAlias) => phoneAlias['number'] === normalizedPhone) === true) {
+      throw new Error(`"${normalizedPhone}" is already configured as a phone alias.`);
+    }
+
+    Reflect.set(destination, 'phone', normalizedPhone);
   }
 
   saveConfig(configPath, config);
@@ -153,9 +172,94 @@ function setDestinationPhone(configPath: Cli_Commands_Destination_SetDestination
   return;
 }
 
+/**
+ * CLI - Commands - Destination - Update Destination.
+ *
+ * Updates a destination's name, email, or phone number. Renaming a destination
+ * cascades the new name to every email and phone alias that forwards to it.
+ *
+ * @param {Cli_Commands_Destination_UpdateDestination_ConfigPath} configPath - Config path.
+ * @param {Cli_Commands_Destination_UpdateDestination_Name}       name       - Name.
+ * @param {Cli_Commands_Destination_UpdateDestination_Updates}    updates    - Updates.
+ *
+ * @returns {Cli_Commands_Destination_UpdateDestination_Returns}
+ *
+ * @since 1.3.0
+ */
+function updateDestination(configPath: Cli_Commands_Destination_UpdateDestination_ConfigPath, name: Cli_Commands_Destination_UpdateDestination_Name, updates: Cli_Commands_Destination_UpdateDestination_Updates): Cli_Commands_Destination_UpdateDestination_Returns {
+  const config: Cli_Commands_Destination_UpdateDestination_Config = configSchema.parse(loadConfig(configPath));
+  const destinationIndex: Cli_Commands_Destination_UpdateDestination_DestinationIndex = config['destinations'].findIndex((configDestination) => configDestination['name'] === name);
+  const existingDestination: Cli_Commands_Destination_UpdateDestination_ExistingDestination = config['destinations'][destinationIndex];
+
+  if (destinationIndex === -1 || existingDestination === undefined) {
+    throw new Error(`Destination "${name}" does not exist.`);
+  }
+
+  const nextName: Cli_Commands_Destination_UpdateDestination_NextName = (updates['name'] !== undefined) ? updates['name'].trim() : existingDestination['name'];
+  const email: Cli_Commands_Destination_UpdateDestination_Email = (updates['email'] !== undefined) ? updates['email'].trim().toLowerCase() : existingDestination['email'];
+  let phone: Cli_Commands_Destination_UpdateDestination_Phone = existingDestination['phone'];
+
+  if (
+    updates['phone'] === null
+    || (
+      updates['phone'] !== undefined
+      && updates['phone'].trim() === ''
+    )
+  ) {
+    const phoneAliases: Cli_Commands_Destination_UpdateDestination_PhoneAliases = (config['phone_aliases'] ?? []).filter((phoneAlias) => phoneAlias['destination'] === name).map((phoneAlias) => phoneAlias['number']);
+
+    if (phoneAliases.length > 0) {
+      throw new Error(`Destination "${name}" still receives texts from: ${phoneAliases.join(', ')}.`);
+    }
+
+    phone = undefined;
+  } else if (updates['phone'] !== undefined) {
+    phone = normalizePhoneNumber(updates['phone']);
+
+    if ((config['phone_aliases'] ?? []).some((phoneAlias) => phoneAlias['number'] === phone) === true) {
+      throw new Error(`"${phone}" is already configured as a phone alias.`);
+    }
+  }
+
+  const parsed: Cli_Commands_Destination_UpdateDestination_Parsed = destinationSchema.parse({
+    name: nextName,
+    email,
+    ...((phone !== undefined) ? { phone } : {}),
+  });
+
+  if (parsed['name'] !== existingDestination['name'] && config['destinations'].some((configDestination) => configDestination['name'] === parsed['name']) === true) {
+    throw new Error(`Destination "${parsed['name']}" already exists.`);
+  }
+
+  if (parsed['email'] !== existingDestination['email'] && config['destinations'].some((configDestination) => configDestination['email'] === parsed['email']) === true) {
+    throw new Error(`A destination for "${parsed['email']}" already exists.`);
+  }
+
+  config['destinations'].splice(destinationIndex, 1, parsed);
+
+  if (parsed['name'] !== existingDestination['name']) {
+    for (const alias of config['aliases']) {
+      if (alias['destination'] === existingDestination['name']) {
+        Reflect.set(alias, 'destination', parsed['name']);
+      }
+    }
+
+    for (const phoneAlias of config['phone_aliases'] ?? []) {
+      if (phoneAlias['destination'] === existingDestination['name']) {
+        Reflect.set(phoneAlias, 'destination', parsed['name']);
+      }
+    }
+  }
+
+  saveConfig(configPath, config);
+
+  return parsed;
+}
+
 export {
   addDestination,
   listDestinations,
   removeDestination,
   setDestinationPhone,
+  updateDestination,
 };

@@ -13,6 +13,7 @@ import { resolveRoute } from './router.js';
 import type {
   Worker_Handlers_HandleEmail_AliasEmail,
   Worker_Handlers_HandleEmail_AliasHeaders,
+  Worker_Handlers_HandleEmail_BaseDomain,
   Worker_Handlers_HandleEmail_Config,
   Worker_Handlers_HandleEmail_Context,
   Worker_Handlers_HandleEmail_Decision,
@@ -55,6 +56,9 @@ import type {
  */
 async function handleEmail(message: Worker_Handlers_HandleEmail_Message, config: Worker_Handlers_HandleEmail_Config, now: Worker_Handlers_HandleEmail_Now, context: Worker_Handlers_HandleEmail_Context, emailBinding?: Worker_Handlers_HandleEmail_EmailBinding, emailMessageConstructor?: Worker_Handlers_HandleEmail_EmailMessageConstructor): Worker_Handlers_HandleEmail_Returns {
   const settings: Worker_Handlers_HandleEmail_Settings = config['settings'];
+
+  // The router rejects every recipient without a custom domain, so a decision on an alias always has one.
+  const baseDomain: Worker_Handlers_HandleEmail_BaseDomain = settings['base_domain'] ?? '';
   const messageHeaders: Worker_Handlers_HandleEmail_MessageHeaders = message['headers'] ?? new Headers();
   const headerSender: Worker_Handlers_HandleEmail_HeaderSender = parseAddress(messageHeaders.get('from'));
   const decision: Worker_Handlers_HandleEmail_Decision = resolveRoute(message['to'], message['from'], config, now, headerSender);
@@ -83,8 +87,8 @@ async function handleEmail(message: Worker_Handlers_HandleEmail_Message, config:
       return;
     }
 
-    const aliasEmail: Worker_Handlers_HandleEmail_AliasEmail = `${decision['aliasAddress']}@${settings['base_domain']}`;
-    const sentRaw: Worker_Handlers_HandleEmail_SentRaw = buildSentMessage(raw, aliasEmail, decision['recipientEmail'], settings['base_domain']);
+    const aliasEmail: Worker_Handlers_HandleEmail_AliasEmail = `${decision['aliasAddress']}@${baseDomain}`;
+    const sentRaw: Worker_Handlers_HandleEmail_SentRaw = buildSentMessage(raw, aliasEmail, decision['recipientEmail'], baseDomain);
 
     try {
       await sendRawEmail(emailBinding, emailMessageConstructor, aliasEmail, decision['recipientEmail'], sentRaw);
@@ -124,7 +128,7 @@ async function handleEmail(message: Worker_Handlers_HandleEmail_Message, config:
       const replyTarget: Worker_Handlers_HandleEmail_ReplyTarget = parseAddress(messageHeaders.get('reply-to'))
         ?? headerSender
         ?? message['from'].toLowerCase();
-      const reverseAddress: Worker_Handlers_HandleEmail_ReverseAddress = buildReverseAddress(decision['aliasAddress'], replyTarget, settings['base_domain']);
+      const reverseAddress: Worker_Handlers_HandleEmail_ReverseAddress = buildReverseAddress(decision['aliasAddress'], replyTarget, baseDomain);
 
       if (reverseAddress !== undefined) {
         try {
@@ -152,7 +156,7 @@ async function handleEmail(message: Worker_Handlers_HandleEmail_Message, config:
   // Only refusals on known aliases notify; unknown recipients are mostly spam.
   if (decision['aliasAddress'] !== undefined) {
     const payload: Worker_Handlers_HandleEmail_Payload = buildRefusalNotification(
-      `${decision['aliasAddress']}@${settings['base_domain']}`,
+      `${decision['aliasAddress']}@${baseDomain}`,
       message['from'],
       message['to'],
       decision['reason'],

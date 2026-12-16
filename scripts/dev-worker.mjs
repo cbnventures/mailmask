@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
 import {
-  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -12,7 +11,10 @@ import {
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildWindowsCommandLine } from './lib/windows-command.mjs';
+import { buildWranglerDevEnv, readTokenBesideConfig } from './lib/env-file.mjs';
+import { writePrivateFile } from './lib/private-file.mjs';
+import { findConfigPaths, parseConfigArgs, selectConfigPath } from './lib/worker-config.mjs';
+import { buildWranglerSpawn } from './lib/wrangler-spawn.mjs';
 
 /**
  * Dev Worker - Toolkit.
@@ -56,7 +58,7 @@ const logger = toolkit['Logger'];
  * Dev Worker - Project Root.
  *
  * Absolute path to the repository root, resolved one level up from this
- * script directory, used to locate config and wrangler files.
+ * script directory, used to locate the Worker source.
  *
  * @since 2.0.0
  */
@@ -75,26 +77,37 @@ const APP_NAME = 'mailmask';
 /**
  * Dev Worker - Resolve Config JSON.
  *
- * Searches for config.json in the project root, then the XDG
- * config directory, and returns the first match.
+ * Picks config.json the way the CLI does: "--config <path>", then
+ * "--worker <name>" (or "-w"), then the working directory, project root,
+ * shared folder, and worker folders, noting which one is used when several exist.
  *
  * @returns {string | undefined}
  *
  * @since 2.0.0
  */
 function resolveConfigJson() {
-  const localPath = join(projectRoot, 'config.json');
-  const xdgPath = join(bootstrap.getConfigDir(APP_NAME), 'config.json');
+  try {
+    const options = parseConfigArgs(process.argv.slice(2));
+    const configPath = selectConfigPath(bootstrap, APP_NAME, options);
 
-  if (existsSync(localPath) === true) {
-    return localPath;
+    if (
+      configPath !== undefined
+      && options.config === undefined
+      && options.worker === undefined
+    ) {
+      const configCount = findConfigPaths(bootstrap, APP_NAME)['length'];
+
+      if (configCount > 1) {
+        logger.info(`Using "${configPath}". ${String(configCount)} config files exist; add "--worker <name>" or "--config <path>" to pick one.`);
+      }
+    }
+
+    return configPath;
+  } catch (error) {
+    logger.error((error instanceof Error) ? error['message'] : String(error));
+
+    process.exit(1);
   }
-
-  if (existsSync(xdgPath) === true) {
-    return xdgPath;
-  }
-
-  return undefined;
 }
 
 /**
@@ -167,7 +180,8 @@ function generateWranglerToml(configJsonPath, outputPath) {
     `compatibility_date = "${compatibilityDate}"`,
   ];
 
-  writeFileSync(join(bundleDir, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
+  // The bundled config holds provider keys and notifier tokens, so it is private and written in one step.
+  writePrivateFile(join(bundleDir, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
   writeFileSync(join(bundleDir, 'worker.js'), `${entryLines.join('\n')}\n`);
   writeFileSync(outputPath, `${lines.join('\n')}\n`);
 
@@ -188,7 +202,7 @@ function resolveWranglerConfig() {
   const configJsonPath = resolveConfigJson();
 
   if (configJsonPath === undefined) {
-    logger.error('No config.json found. Copy config.sample.json to config.json and configure it.');
+    logger.error('No config.json found. Run "npx mailmask worker create <name>" to create a worker folder, then fill in its config.json.');
 
     process.exit(1);
   }
@@ -217,13 +231,12 @@ const configPath = resolveWranglerConfig();
 /**
  * Dev Worker - Wrangler Arguments.
  *
- * Arguments passed to npx so the local wrangler dev worker reads the generated
+ * Arguments passed to Wrangler so the local wrangler dev worker reads the generated
  * config and picks a free inspector port.
  *
  * @since 0.0.0
  */
 const wranglerArguments = [
-  'wrangler',
   'dev',
   '--config',
   configPath,
@@ -233,20 +246,36 @@ const wranglerArguments = [
 ];
 
 /**
+ * Dev Worker - Wrangler Env.
+ *
+ * Environment for wrangler dev, with the token from the .env beside the chosen config.json
+ * (or the shell) so a shell token can't take the worker's place, and with Wrangler told
+ * not to bind that .env into the local Worker.
+ *
+ * @since 0.0.0
+ */
+const wranglerEnv = buildWranglerDevEnv(process.env, readTokenBesideConfig(configPath, process.env));
+
+/**
+ * Dev Worker - Wrangler Spawn.
+ *
+ * Runs the repository's own Wrangler CLI file with this Node.js from the wrangler.toml
+ * folder, so npx never downloads a different version and no shell is needed.
+ *
+ * @since 0.0.0
+ */
+const wranglerSpawn = buildWranglerSpawn(wranglerArguments, configPath, wranglerEnv);
+
+/**
  * Dev Worker - Wrangler.
  *
- * Child process running wrangler dev in local mode; its exit code is
- * propagated to the parent shell when the process closes. On Windows, npx is
- * a command script only a shell can start, so the arguments are quoted there.
+ * Child process running the repository's own Wrangler (dev) with this Node.js from the
+ * wrangler.toml folder, so it never loads a .env from where the script was run; its
+ * exit code passes to the parent shell. No shell is needed on Windows or Unix.
  *
  * @since 2.0.0
  */
-const wrangler = (process.platform === 'win32') ? spawn(buildWindowsCommandLine('npx', wranglerArguments), {
-  stdio: 'inherit',
-  shell: true,
-}) : spawn('npx', wranglerArguments, {
-  stdio: 'inherit',
-});
+const wrangler = spawn(wranglerSpawn['command'], wranglerSpawn['args'], wranglerSpawn['options']);
 
 wrangler.on('close', (code) => {
   return process.exit(code ?? 1);

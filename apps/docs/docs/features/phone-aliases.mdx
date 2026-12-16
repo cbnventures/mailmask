@@ -36,19 +36,19 @@ Give every sign-up form that asks for a phone number its own <Terminology title=
 
 ```bash
 # Give the personal destination your real number.
-mm destination phone personal +15550100199
+npx mailmask destination phone personal +15550100199
 
 # Look for numbers in an area code (this buys nothing).
-mm phone search telnyx --area-code 555
+npx mailmask phone search telnyx --area-code 555
 
 # Buy one and forward its texts to your phone.
-mm phone add +15550100100 --provider telnyx --destination personal --buy --yes --label "Food delivery app"
+npx mailmask phone add +15550100100 --provider telnyx --destination personal --buy --yes --label "Food delivery app"
 
 # Or use a number the account already has.
-mm phone add +15550100101 --provider plivo --destination personal
+npx mailmask phone add +15550100101 --provider plivo --destination personal
 
 # Send the changes to Cloudflare and point the numbers at the Worker.
-mm deploy
+npx mailmask deploy
 ```
 
 The interactive menu's **Manage Phone Aliases** screen does the same with a guided search. When you pick a number to buy, it asks one last time before anything is charged.
@@ -77,14 +77,14 @@ The Worker sends `Running 5 minutes late` from the phone alias to `+15550100200`
 Texts from your destination phone always go out instead of being forwarded, so you can't text yourself through your own phone alias.
 
 :::warning
-The Worker knows a text came from your destination phone only by the caller number the provider reports, and carrier caller ID can be spoofed. Someone who fakes your number could send texts from your phone alias, so `mm deploy` prints this reminder whenever phone aliases are set up.
+The Worker knows a text came from your destination phone only by the caller number the provider reports, and carrier caller ID can be spoofed. Someone who fakes your number could send texts from your phone alias, so `npx mailmask deploy` prints this reminder whenever phone aliases are set up.
 :::
 
 ## Expiry, Sender Rules, and Disabling
 
-- **Expiry** — `mm phone expire <number> <when>` takes the same `30m`, `7d`, ISO date, or `never` values as email aliases.
+- **Expiry** — `npx mailmask phone expire <number> <when>` takes the same `30m`, `7d`, ISO date, or `never` values as email aliases.
 - **Sender rules** — `--allow` and `--block` take full numbers (`+15550100200`), short codes (`12345`), <Terminology title="A name such as ACME that a sender texts from" to="/docs/reference/terminology#phone-aliases">sender names</Terminology> (`ACME`), or prefixes ending in `*` (`+1555*`). Sender names ignore case and spaces, and a block always wins over an allow.
-- **Disabling** — `mm phone disable <number>` stops forwarding and sending but keeps the number on your provider account, so you can turn it back on.
+- **Disabling** — `npx mailmask phone disable <number>` stops forwarding and sending but keeps the number on your provider account, so you can turn it back on.
 
 Texts to a disabled or expired number, or from a sender the rules turn away, are a <Terminology title="Mail an alias turns away instead of forwarding" to="/docs/reference/terminology#aliases-and-mail-flow">refusal</Terminology>. A text has no bounce, so the Worker drops it and sends the same [refusal notification](/docs/features/notifications/) as email, tagged `sms`.
 
@@ -96,10 +96,10 @@ Phone aliases handle texts only, and numbers are not set up for voice. A call to
 
 ```bash
 # Stop using the number with Mailmask, but keep it on the provider account.
-mm phone remove +15550100101
+npx mailmask phone remove +15550100101
 
 # Give the number back to the provider. This cannot be undone.
-mm phone release +15550100100 --yes
+npx mailmask phone release +15550100100 --yes
 ```
 
 :::danger

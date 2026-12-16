@@ -8,7 +8,11 @@ import {
 } from 'vitest';
 
 import {
-  addNotifier, listNotifiers, removeNotifier, testNotifier,
+  addNotifier,
+  listNotifiers,
+  removeNotifier,
+  testNotifier,
+  updateNotifier,
 } from '../../../cli/commands/notifier.js';
 
 import type {
@@ -16,6 +20,10 @@ import type {
   Tests_Cli_Commands_Notifier_NotifierCommands_AddsListsTestsAndRemovesEveryNotifierType_FetchSpy,
   Tests_Cli_Commands_Notifier_NotifierCommands_AddsListsTestsAndRemovesEveryNotifierType_HttpNotifiers,
   Tests_Cli_Commands_Notifier_NotifierCommands_ConfigJson,
+  Tests_Cli_Commands_Notifier_NotifierCommands_RejectsTypeMutationPrototypeKeysAndInapplicableClearsAndClearsEmptyAppriseUrls_PrototypeMutation,
+  Tests_Cli_Commands_Notifier_NotifierCommands_RejectsTypeMutationPrototypeKeysAndInapplicableClearsAndClearsEmptyAppriseUrls_TypeMutation,
+  Tests_Cli_Commands_Notifier_NotifierCommands_UpdatesNotifiersAndValidatesAdapterFields_UpdatedApprise,
+  Tests_Cli_Commands_Notifier_NotifierCommands_UpdatesNotifiersAndValidatesAdapterFields_UpdatedWebhook,
   Tests_Cli_Commands_Notifier_Notifiers,
   Tests_Cli_Commands_Notifier_TestConfigPath,
 } from '../../../types/tests/cli/commands/notifier.test.d.ts';
@@ -163,6 +171,71 @@ describe('notifier commands', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('failed', { status: 503 }));
 
     await expect(testNotifier(testConfigPath, 'apprise')).rejects.toThrow('HTTP 503');
+
+    return;
+  });
+
+  it('updates notifiers and validates adapter fields', () => {
+    addNotifier(testConfigPath, notifiers[0]!);
+    addNotifier(testConfigPath, notifiers[10]!);
+
+    const updatedApprise: Tests_Cli_Commands_Notifier_NotifierCommands_UpdatesNotifiersAndValidatesAdapterFields_UpdatedApprise = updateNotifier(testConfigPath, 'apprise', {
+      name: 'apprise-main',
+      url: 'https://apprise.example.org/notify',
+      urls: null,
+    });
+
+    expect(updatedApprise).toStrictEqual({
+      type: 'apprise',
+      name: 'apprise-main',
+      url: 'https://apprise.example.org/notify',
+    });
+
+    const updatedWebhook: Tests_Cli_Commands_Notifier_NotifierCommands_UpdatesNotifiersAndValidatesAdapterFields_UpdatedWebhook = updateNotifier(testConfigPath, 'webhook', {
+      name: 'webhook-main',
+      url: 'https://webhook.example.org/hook',
+      token: null,
+    });
+
+    expect(updatedWebhook).toStrictEqual({
+      type: 'webhook',
+      name: 'webhook-main',
+      url: 'https://webhook.example.org/hook',
+    });
+
+    expect(() => updateNotifier(testConfigPath, 'webhook-main', { name: 'apprise-main' })).toThrow('already exists');
+
+    expect(() => updateNotifier(testConfigPath, 'webhook-main', { topic: 'not-valid' })).toThrow();
+
+    expect(() => updateNotifier(testConfigPath, 'missing', { name: 'other' })).toThrow('does not exist');
+
+    return;
+  });
+
+  it('rejects type mutation, prototype keys, and inapplicable clears, and clears empty apprise urls', () => {
+    addNotifier(testConfigPath, notifiers[0]!);
+    addNotifier(testConfigPath, notifiers[1]!);
+    addNotifier(testConfigPath, notifiers[3]!);
+    addNotifier(testConfigPath, notifiers[10]!);
+
+    const typeMutation: Tests_Cli_Commands_Notifier_NotifierCommands_RejectsTypeMutationPrototypeKeysAndInapplicableClearsAndClearsEmptyAppriseUrls_TypeMutation = JSON.parse('{"type":"slack"}');
+    const prototypeMutation: Tests_Cli_Commands_Notifier_NotifierCommands_RejectsTypeMutationPrototypeKeysAndInapplicableClearsAndClearsEmptyAppriseUrls_PrototypeMutation = JSON.parse('{"constructor":"polluted"}');
+
+    expect(() => updateNotifier(testConfigPath, 'apprise', typeMutation)).toThrow('cannot be updated');
+
+    expect(() => updateNotifier(testConfigPath, 'apprise', prototypeMutation)).toThrow('cannot be updated');
+
+    expect(() => updateNotifier(testConfigPath, 'webhook', { urls: null })).toThrow('cannot be updated');
+
+    expect(() => updateNotifier(testConfigPath, 'discord', { token: null })).toThrow('cannot be updated');
+
+    expect(() => updateNotifier(testConfigPath, 'gotify', { token: null })).toThrow('cannot be cleared');
+
+    expect(updateNotifier(testConfigPath, 'apprise', { urls: '   ' })).toStrictEqual({
+      type: 'apprise',
+      name: 'apprise',
+      url: 'https://apprise.example.com/notify',
+    });
 
     return;
   });

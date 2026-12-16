@@ -1,6 +1,8 @@
 import type { z } from 'zod';
 
 import type {
+  Shared_CloudflareAccount,
+  Shared_CloudflareApiResponse,
   Shared_CloudflareCatchAll,
   Shared_CloudflareDestinationAddress,
   Shared_CloudflareEmailRouting,
@@ -12,11 +14,12 @@ import type {
   Shared_CloudflareZone,
 } from '../shared.d.ts';
 import type {
+  Lib_Schema_CloudflareAccounts,
   Lib_Schema_CloudflareCatchAll,
   Lib_Schema_CloudflareDestinationAddresses,
   Lib_Schema_CloudflareDnsRecords,
   Lib_Schema_CloudflareEmailRoutingSettings,
-  Lib_Schema_CloudflareEnvelope,
+  Lib_Schema_CloudflareEnvelopeResultInfo,
   Lib_Schema_CloudflareRoutingRule,
   Lib_Schema_CloudflareRoutingRuleAction,
   Lib_Schema_CloudflareRoutingRuleMatcher,
@@ -24,6 +27,7 @@ import type {
   Lib_Schema_CloudflareSendingSubdomain,
   Lib_Schema_CloudflareSendingSubdomains,
   Lib_Schema_CloudflareSubscriptions,
+  Lib_Schema_CloudflareTokenVerify,
   Lib_Schema_CloudflareWorkerDomains,
   Lib_Schema_CloudflareZone,
   Lib_Schema_CloudflareZones,
@@ -109,6 +113,8 @@ export type Lib_Cloudflare_Runner_DeleteRoutingRule_Returns = Promise<void>;
  */
 export type Lib_Cloudflare_Runner_DeployWorker_WranglerTomlPath = string;
 
+export type Lib_Cloudflare_Runner_DeployWorker_Token = string;
+
 export type Lib_Cloudflare_Runner_DeployWorker_Returns = void;
 
 export type Lib_Cloudflare_Runner_DeployWorker_WranglerCliPath = string;
@@ -118,6 +124,21 @@ export type Lib_Cloudflare_Runner_DeployWorker_DeployResult_Status = number | nu
 export type Lib_Cloudflare_Runner_DeployWorker_DeployResult = {
   status: Lib_Cloudflare_Runner_DeployWorker_DeployResult_Status;
 };
+
+/**
+ * Lib - Cloudflare - Runner - Describe Failure.
+ *
+ * @since 1.3.0
+ */
+export type Lib_Cloudflare_Runner_DescribeFailure_Method = string;
+
+export type Lib_Cloudflare_Runner_DescribeFailure_Path = string;
+
+export type Lib_Cloudflare_Runner_DescribeFailure_Sent = { [Key in keyof Shared_CloudflareApiResponse]: Shared_CloudflareApiResponse[Key] };
+
+export type Lib_Cloudflare_Runner_DescribeFailure_Returns = string;
+
+export type Lib_Cloudflare_Runner_DescribeFailure_ErrorDetails = string;
 
 /**
  * Lib - Cloudflare - Runner - Disable Catch All.
@@ -193,7 +214,7 @@ export type Lib_Cloudflare_Runner_EnsureEmailSendingDomain_ExistingRecords = { [
  */
 export type Lib_Cloudflare_Runner_FindMissingPermissions_Token = string;
 
-export type Lib_Cloudflare_Runner_FindMissingPermissions_ZoneId = string;
+export type Lib_Cloudflare_Runner_FindMissingPermissions_ZoneId = string | undefined;
 
 export type Lib_Cloudflare_Runner_FindMissingPermissions_AccountId = string;
 
@@ -209,6 +230,8 @@ export type Lib_Cloudflare_Runner_FindMissingPermissions_Probe = {
   permission: Lib_Cloudflare_Runner_FindMissingPermissions_Probe_Permission;
   path: Lib_Cloudflare_Runner_FindMissingPermissions_Probe_Path;
 };
+
+export type Lib_Cloudflare_Runner_FindMissingPermissions_WorkersScriptsProbe = Lib_Cloudflare_Runner_FindMissingPermissions_Probe;
 
 export type Lib_Cloudflare_Runner_FindMissingPermissions_Probes = Lib_Cloudflare_Runner_FindMissingPermissions_Probe[];
 
@@ -285,6 +308,23 @@ export type Lib_Cloudflare_Runner_GetWorkersPlan_Words = string;
 export type Lib_Cloudflare_Runner_GetWorkersPlan_Ended = boolean;
 
 /**
+ * Lib - Cloudflare - Runner - Get Workers Subdomain.
+ *
+ * @since 1.3.0
+ */
+export type Lib_Cloudflare_Runner_GetWorkersSubdomain_Token = string;
+
+export type Lib_Cloudflare_Runner_GetWorkersSubdomain_AccountId = string;
+
+export type Lib_Cloudflare_Runner_GetWorkersSubdomain_Returns = Promise<string | undefined>;
+
+export type Lib_Cloudflare_Runner_GetWorkersSubdomain_Path = string;
+
+export type Lib_Cloudflare_Runner_GetWorkersSubdomain_Sent = { [Key in keyof Shared_CloudflareApiResponse]: Shared_CloudflareApiResponse[Key] };
+
+export type Lib_Cloudflare_Runner_GetWorkersSubdomain_NotRegistered = boolean;
+
+/**
  * Lib - Cloudflare - Runner - Has Email Routing Mx.
  *
  * @since 1.2.0
@@ -314,6 +354,46 @@ export type Lib_Cloudflare_Runner_HasPermission_Token = string;
 export type Lib_Cloudflare_Runner_HasPermission_Path = string;
 
 export type Lib_Cloudflare_Runner_HasPermission_Returns = Promise<boolean>;
+
+/**
+ * Lib - Cloudflare - Runner - Is Active Token At.
+ *
+ * @since 1.3.0
+ */
+export type Lib_Cloudflare_Runner_IsActiveTokenAt_Token = string;
+
+export type Lib_Cloudflare_Runner_IsActiveTokenAt_Path = string;
+
+export type Lib_Cloudflare_Runner_IsActiveTokenAt_Returns = Promise<boolean>;
+
+export type Lib_Cloudflare_Runner_IsActiveTokenAt_Sent = { [Key in keyof Shared_CloudflareApiResponse]: Shared_CloudflareApiResponse[Key] };
+
+export type Lib_Cloudflare_Runner_IsActiveTokenAt_Verified = z.ZodSafeParseResult<Lib_Schema_CloudflareTokenVerify>;
+
+/**
+ * Lib - Cloudflare - Runner - List Accounts.
+ *
+ * @since 1.3.0
+ */
+export type Lib_Cloudflare_Runner_ListAccounts_Token = string;
+
+export type Lib_Cloudflare_Runner_ListAccounts_Returns = Promise<Lib_Cloudflare_Runner_ListAccounts_Accounts>;
+
+export type Lib_Cloudflare_Runner_ListAccounts_Accounts = Shared_CloudflareAccount[];
+
+export type Lib_Cloudflare_Runner_ListAccounts_Page = number;
+
+export type Lib_Cloudflare_Runner_ListAccounts_HasMore = boolean;
+
+export type Lib_Cloudflare_Runner_ListAccounts_Path = string;
+
+export type Lib_Cloudflare_Runner_ListAccounts_Sent = { [Key in keyof Shared_CloudflareApiResponse]: Shared_CloudflareApiResponse[Key] };
+
+export type Lib_Cloudflare_Runner_ListAccounts_PageAccounts = { [Key in keyof Lib_Schema_CloudflareAccounts]: Lib_Schema_CloudflareAccounts[Key] };
+
+export type Lib_Cloudflare_Runner_ListAccounts_ResultInfo = Lib_Schema_CloudflareEnvelopeResultInfo | null | undefined;
+
+export type Lib_Cloudflare_Runner_ListAccounts_TotalPages = number | undefined;
 
 /**
  * Lib - Cloudflare - Runner - List Destination Addresses.
@@ -362,9 +442,11 @@ export type Lib_Cloudflare_Runner_ListWorkerDomains_Token = string;
 
 export type Lib_Cloudflare_Runner_ListWorkerDomains_AccountId = string;
 
-export type Lib_Cloudflare_Runner_ListWorkerDomains_ZoneId = string;
+export type Lib_Cloudflare_Runner_ListWorkerDomains_ZoneId = string | undefined;
 
 export type Lib_Cloudflare_Runner_ListWorkerDomains_Returns = Promise<Shared_CloudflareWorkerDomain[]>;
+
+export type Lib_Cloudflare_Runner_ListWorkerDomains_Query = string;
 
 export type Lib_Cloudflare_Runner_ListWorkerDomains_Result = unknown;
 
@@ -396,13 +478,26 @@ export type Lib_Cloudflare_Runner_Request_Body = Record<string, unknown> | undef
 
 export type Lib_Cloudflare_Runner_Request_Returns = Promise<unknown>;
 
-export type Lib_Cloudflare_Runner_Request_Response = Response;
+export type Lib_Cloudflare_Runner_Request_Sent = { [Key in keyof Shared_CloudflareApiResponse]: Shared_CloudflareApiResponse[Key] };
 
-export type Lib_Cloudflare_Runner_Request_ResponseData = unknown;
+/**
+ * Lib - Cloudflare - Runner - Send.
+ *
+ * @since 1.3.0
+ */
+export type Lib_Cloudflare_Runner_Send_Token = string;
 
-export type Lib_Cloudflare_Runner_Request_Envelope = { [Key in keyof Lib_Schema_CloudflareEnvelope]: Lib_Schema_CloudflareEnvelope[Key] };
+export type Lib_Cloudflare_Runner_Send_Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export type Lib_Cloudflare_Runner_Request_ErrorDetails = string;
+export type Lib_Cloudflare_Runner_Send_Path = string;
+
+export type Lib_Cloudflare_Runner_Send_Body = Record<string, unknown> | undefined;
+
+export type Lib_Cloudflare_Runner_Send_Returns = Promise<Shared_CloudflareApiResponse>;
+
+export type Lib_Cloudflare_Runner_Send_Response = Response;
+
+export type Lib_Cloudflare_Runner_Send_ResponseData = unknown;
 
 /**
  * Lib - Cloudflare - Runner - To Record Name.
@@ -468,8 +563,4 @@ export type Lib_Cloudflare_Runner_VerifyToken_Token = string;
 
 export type Lib_Cloudflare_Runner_VerifyToken_Returns = Promise<boolean>;
 
-export type Lib_Cloudflare_Runner_VerifyToken_Response = Response;
-
-export type Lib_Cloudflare_Runner_VerifyToken_ResponseData = unknown;
-
-export type Lib_Cloudflare_Runner_VerifyToken_Envelope = z.ZodSafeParseResult<Lib_Schema_CloudflareEnvelope>;
+export type Lib_Cloudflare_Runner_VerifyToken_Accounts = Shared_CloudflareAccount[];

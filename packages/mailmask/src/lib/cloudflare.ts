@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { resolveMx } from 'node:dns/promises';
+import { dirname, resolve } from 'node:path';
 
 import { getWranglerCliPath } from './package-runtime.js';
 import {
+  cloudflareAccountsSchema,
   cloudflareCatchAllSchema,
   cloudflareDestinationAddressesSchema,
   cloudflareDnsRecordsSchema,
@@ -12,7 +14,9 @@ import {
   cloudflareSendingSubdomainSchema,
   cloudflareSendingSubdomainsSchema,
   cloudflareSubscriptionsSchema,
+  cloudflareTokenVerifySchema,
   cloudflareWorkerDomainsSchema,
+  cloudflareWorkersSubdomainSchema,
   cloudflareZonesSchema,
 } from './schema.js';
 
@@ -43,8 +47,14 @@ import type {
   Lib_Cloudflare_Runner_DeleteRoutingRule_ZoneId,
   Lib_Cloudflare_Runner_DeployWorker_DeployResult,
   Lib_Cloudflare_Runner_DeployWorker_Returns,
+  Lib_Cloudflare_Runner_DeployWorker_Token,
   Lib_Cloudflare_Runner_DeployWorker_WranglerCliPath,
   Lib_Cloudflare_Runner_DeployWorker_WranglerTomlPath,
+  Lib_Cloudflare_Runner_DescribeFailure_ErrorDetails,
+  Lib_Cloudflare_Runner_DescribeFailure_Method,
+  Lib_Cloudflare_Runner_DescribeFailure_Path,
+  Lib_Cloudflare_Runner_DescribeFailure_Returns,
+  Lib_Cloudflare_Runner_DescribeFailure_Sent,
   Lib_Cloudflare_Runner_DisableCatchAll_Name,
   Lib_Cloudflare_Runner_DisableCatchAll_Returns,
   Lib_Cloudflare_Runner_DisableCatchAll_Token,
@@ -76,6 +86,7 @@ import type {
   Lib_Cloudflare_Runner_FindMissingPermissions_Probes,
   Lib_Cloudflare_Runner_FindMissingPermissions_Returns,
   Lib_Cloudflare_Runner_FindMissingPermissions_Token,
+  Lib_Cloudflare_Runner_FindMissingPermissions_WorkersScriptsProbe,
   Lib_Cloudflare_Runner_FindMissingPermissions_ZoneId,
   Lib_Cloudflare_Runner_FindZone_FirstZone,
   Lib_Cloudflare_Runner_FindZone_Name,
@@ -101,12 +112,33 @@ import type {
   Lib_Cloudflare_Runner_GetWorkersPlan_Subscriptions,
   Lib_Cloudflare_Runner_GetWorkersPlan_Token,
   Lib_Cloudflare_Runner_GetWorkersPlan_Words,
+  Lib_Cloudflare_Runner_GetWorkersSubdomain_AccountId,
+  Lib_Cloudflare_Runner_GetWorkersSubdomain_NotRegistered,
+  Lib_Cloudflare_Runner_GetWorkersSubdomain_Path,
+  Lib_Cloudflare_Runner_GetWorkersSubdomain_Returns,
+  Lib_Cloudflare_Runner_GetWorkersSubdomain_Sent,
+  Lib_Cloudflare_Runner_GetWorkersSubdomain_Token,
   Lib_Cloudflare_Runner_HasEmailRoutingMx_Domain,
   Lib_Cloudflare_Runner_HasEmailRoutingMx_MxRecords,
   Lib_Cloudflare_Runner_HasEmailRoutingMx_Returns,
   Lib_Cloudflare_Runner_HasPermission_Path,
   Lib_Cloudflare_Runner_HasPermission_Returns,
   Lib_Cloudflare_Runner_HasPermission_Token,
+  Lib_Cloudflare_Runner_IsActiveTokenAt_Path,
+  Lib_Cloudflare_Runner_IsActiveTokenAt_Returns,
+  Lib_Cloudflare_Runner_IsActiveTokenAt_Sent,
+  Lib_Cloudflare_Runner_IsActiveTokenAt_Token,
+  Lib_Cloudflare_Runner_IsActiveTokenAt_Verified,
+  Lib_Cloudflare_Runner_ListAccounts_Accounts,
+  Lib_Cloudflare_Runner_ListAccounts_HasMore,
+  Lib_Cloudflare_Runner_ListAccounts_Page,
+  Lib_Cloudflare_Runner_ListAccounts_PageAccounts,
+  Lib_Cloudflare_Runner_ListAccounts_Path,
+  Lib_Cloudflare_Runner_ListAccounts_ResultInfo,
+  Lib_Cloudflare_Runner_ListAccounts_Returns,
+  Lib_Cloudflare_Runner_ListAccounts_Sent,
+  Lib_Cloudflare_Runner_ListAccounts_Token,
+  Lib_Cloudflare_Runner_ListAccounts_TotalPages,
   Lib_Cloudflare_Runner_ListDestinationAddresses_AccountId,
   Lib_Cloudflare_Runner_ListDestinationAddresses_Addresses,
   Lib_Cloudflare_Runner_ListDestinationAddresses_Page,
@@ -123,6 +155,7 @@ import type {
   Lib_Cloudflare_Runner_ListRoutingRules_ZoneId,
   Lib_Cloudflare_Runner_ListWorkerDomains_AccountId,
   Lib_Cloudflare_Runner_ListWorkerDomains_Domains,
+  Lib_Cloudflare_Runner_ListWorkerDomains_Query,
   Lib_Cloudflare_Runner_ListWorkerDomains_Result,
   Lib_Cloudflare_Runner_ListWorkerDomains_Returns,
   Lib_Cloudflare_Runner_ListWorkerDomains_Token,
@@ -131,14 +164,18 @@ import type {
   Lib_Cloudflare_Runner_NormalizeRecordContent_Returns,
   Lib_Cloudflare_Runner_NormalizeRecordContent_Unquoted,
   Lib_Cloudflare_Runner_Request_Body,
-  Lib_Cloudflare_Runner_Request_Envelope,
-  Lib_Cloudflare_Runner_Request_ErrorDetails,
   Lib_Cloudflare_Runner_Request_Method,
   Lib_Cloudflare_Runner_Request_Path,
-  Lib_Cloudflare_Runner_Request_Response,
-  Lib_Cloudflare_Runner_Request_ResponseData,
   Lib_Cloudflare_Runner_Request_Returns,
+  Lib_Cloudflare_Runner_Request_Sent,
   Lib_Cloudflare_Runner_Request_Token,
+  Lib_Cloudflare_Runner_Send_Body,
+  Lib_Cloudflare_Runner_Send_Method,
+  Lib_Cloudflare_Runner_Send_Path,
+  Lib_Cloudflare_Runner_Send_Response,
+  Lib_Cloudflare_Runner_Send_ResponseData,
+  Lib_Cloudflare_Runner_Send_Returns,
+  Lib_Cloudflare_Runner_Send_Token,
   Lib_Cloudflare_Runner_ToRecordName_Name,
   Lib_Cloudflare_Runner_ToRecordName_NormalizedName,
   Lib_Cloudflare_Runner_ToRecordName_NormalizedZoneName,
@@ -158,9 +195,7 @@ import type {
   Lib_Cloudflare_Runner_UpdateRoutingRule_Token,
   Lib_Cloudflare_Runner_UpdateRoutingRule_WorkerName,
   Lib_Cloudflare_Runner_UpdateRoutingRule_ZoneId,
-  Lib_Cloudflare_Runner_VerifyToken_Envelope,
-  Lib_Cloudflare_Runner_VerifyToken_Response,
-  Lib_Cloudflare_Runner_VerifyToken_ResponseData,
+  Lib_Cloudflare_Runner_VerifyToken_Accounts,
   Lib_Cloudflare_Runner_VerifyToken_Returns,
   Lib_Cloudflare_Runner_VerifyToken_Token,
 } from '../types/lib/cloudflare.d.ts';
@@ -186,6 +221,26 @@ const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
 const PAGE_SIZE = 50;
 
 /**
+ * Lib - Cloudflare - Accounts Max Pages.
+ *
+ * Most pages of accounts Mailmask reads, so a list that never reports its end
+ * stops with an error instead of running forever.
+ *
+ * @since 1.3.0
+ */
+const ACCOUNTS_MAX_PAGES = 100;
+
+/**
+ * Lib - Cloudflare - Workers Subdomain Missing Code.
+ *
+ * Cloudflare error code for an account that has no workers.dev subdomain yet,
+ * which getWorkersSubdomain reports as undefined instead of a failure.
+ *
+ * @since 1.3.0
+ */
+const WORKERS_SUBDOMAIN_MISSING_CODE = 10007;
+
+/**
  * Lib - Cloudflare.
  *
  * Adapter for the Cloudflare APIs deploy uses. Request paths, authentication,
@@ -197,8 +252,9 @@ export class Runner {
   /**
    * Lib - Cloudflare - Verify Token.
    *
-   * Calls the token verify endpoint and reports whether the token is valid and
-   * active. Network and parsing failures count as an invalid token.
+   * Reports whether the token is valid and active. A user token verifies at the
+   * user endpoint and an account-owned token at its account's endpoint, so each
+   * account the token can reach is tried when the user endpoint says no.
    *
    * @param {Lib_Cloudflare_Runner_VerifyToken_Token} token - Token.
    *
@@ -207,24 +263,33 @@ export class Runner {
    * @since 1.2.0
    */
   public static async verifyToken(token: Lib_Cloudflare_Runner_VerifyToken_Token): Lib_Cloudflare_Runner_VerifyToken_Returns {
-    try {
-      const response: Lib_Cloudflare_Runner_VerifyToken_Response = await fetch(`${CLOUDFLARE_API_BASE}/user/tokens/verify`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const responseData: Lib_Cloudflare_Runner_VerifyToken_ResponseData = await response.json();
-      const envelope: Lib_Cloudflare_Runner_VerifyToken_Envelope = cloudflareEnvelopeSchema.safeParse(responseData);
+    if (await Runner.isActiveTokenAt(token, '/user/tokens/verify') === true) {
+      return true;
+    }
 
-      return envelope['success'] === true && envelope['data']['success'] === true;
+    let accounts: Lib_Cloudflare_Runner_VerifyToken_Accounts = [];
+
+    try {
+      accounts = await Runner.listAccounts(token);
     } catch {
       return false;
     }
+
+    for (const account of accounts) {
+      if (await Runner.isActiveTokenAt(token, `/accounts/${encodeURIComponent(account['id'])}/tokens/verify`) === true) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**
    * Lib - Cloudflare - Find Missing Permissions.
    *
    * Reads every endpoint deploy calls and names the permission group behind each
-   * one the token can't reach. Email Sending and DNS are only probed when needed.
+   * one the token can't reach. Email Sending and DNS are only probed when needed,
+   * and zone endpoints only when there is a zone.
    *
    * @param {Lib_Cloudflare_Runner_FindMissingPermissions_Token}        token          - Token.
    * @param {Lib_Cloudflare_Runner_FindMissingPermissions_ZoneId}       zoneId         - Zone id.
@@ -236,11 +301,14 @@ export class Runner {
    * @since 1.2.0
    */
   public static async findMissingPermissions(token: Lib_Cloudflare_Runner_FindMissingPermissions_Token, zoneId: Lib_Cloudflare_Runner_FindMissingPermissions_ZoneId, accountId: Lib_Cloudflare_Runner_FindMissingPermissions_AccountId, emailSending: Lib_Cloudflare_Runner_FindMissingPermissions_EmailSending = false): Lib_Cloudflare_Runner_FindMissingPermissions_Returns {
-    const probes: Lib_Cloudflare_Runner_FindMissingPermissions_Probes = [
-      {
-        permission: 'Account > Workers Scripts > Edit',
-        path: `/accounts/${accountId}/workers/scripts`,
-      },
+    const workersScriptsProbe: Lib_Cloudflare_Runner_FindMissingPermissions_WorkersScriptsProbe = {
+      permission: 'Account > Workers Scripts > Edit',
+      path: `/accounts/${accountId}/workers/scripts`,
+    };
+
+    // Without a zone the Worker only runs on workers.dev, so only the account's Workers Scripts are needed.
+    const probes: Lib_Cloudflare_Runner_FindMissingPermissions_Probes = (zoneId === undefined) ? [workersScriptsProbe] : [
+      workersScriptsProbe,
       {
         permission: 'Account > Workers Scripts > Edit',
         path: `/accounts/${accountId}/workers/domains?zone_id=${zoneId}`,
@@ -610,6 +678,83 @@ export class Runner {
   }
 
   /**
+   * Lib - Cloudflare - List Accounts.
+   *
+   * Reads every account the token can reach, page by page, so a deploy without a
+   * custom domain can pick the account to run the Worker in.
+   *
+   * @param {Lib_Cloudflare_Runner_ListAccounts_Token} token - Token.
+   *
+   * @returns {Lib_Cloudflare_Runner_ListAccounts_Returns}
+   *
+   * @since 1.3.0
+   */
+  public static async listAccounts(token: Lib_Cloudflare_Runner_ListAccounts_Token): Lib_Cloudflare_Runner_ListAccounts_Returns {
+    const accounts: Lib_Cloudflare_Runner_ListAccounts_Accounts = [];
+    let page: Lib_Cloudflare_Runner_ListAccounts_Page = 1;
+    let hasMore: Lib_Cloudflare_Runner_ListAccounts_HasMore = true;
+
+    while (hasMore === true) {
+      if (page > ACCOUNTS_MAX_PAGES) {
+        throw new Error(`Stopped listing Cloudflare accounts after ${String(ACCOUNTS_MAX_PAGES)} pages because the list did not end.`);
+      }
+
+      const path: Lib_Cloudflare_Runner_ListAccounts_Path = `/accounts?page=${String(page)}&per_page=${String(PAGE_SIZE)}`;
+      const sent: Lib_Cloudflare_Runner_ListAccounts_Sent = await Runner.send(token, 'GET', path, undefined);
+
+      if (sent['ok'] === false || sent['envelope']['success'] === false) {
+        throw new Error(Runner.describeFailure('GET', path, sent));
+      }
+
+      const pageAccounts: Lib_Cloudflare_Runner_ListAccounts_PageAccounts = cloudflareAccountsSchema.parse(sent['envelope']['result']);
+      const resultInfo: Lib_Cloudflare_Runner_ListAccounts_ResultInfo = sent['envelope']['result_info'];
+      const totalPages: Lib_Cloudflare_Runner_ListAccounts_TotalPages = (resultInfo !== undefined && resultInfo !== null) ? resultInfo['total_pages'] : undefined;
+
+      accounts.push(...pageAccounts.map((pageAccount) => ({
+        id: pageAccount['id'],
+        name: pageAccount['name'],
+      })));
+
+      hasMore = (totalPages !== undefined) ? page < totalPages : pageAccounts.length === PAGE_SIZE;
+      page += 1;
+    }
+
+    return accounts;
+  }
+
+  /**
+   * Lib - Cloudflare - Get Workers Subdomain.
+   *
+   * Reads the account's workers.dev subdomain, or undefined when the account has
+   * not registered one yet (HTTP 404 or error 10007). Any other failure throws.
+   *
+   * @param {Lib_Cloudflare_Runner_GetWorkersSubdomain_Token}     token     - Token.
+   * @param {Lib_Cloudflare_Runner_GetWorkersSubdomain_AccountId} accountId - Account id.
+   *
+   * @returns {Lib_Cloudflare_Runner_GetWorkersSubdomain_Returns}
+   *
+   * @since 1.3.0
+   */
+  public static async getWorkersSubdomain(token: Lib_Cloudflare_Runner_GetWorkersSubdomain_Token, accountId: Lib_Cloudflare_Runner_GetWorkersSubdomain_AccountId): Lib_Cloudflare_Runner_GetWorkersSubdomain_Returns {
+    const path: Lib_Cloudflare_Runner_GetWorkersSubdomain_Path = `/accounts/${encodeURIComponent(accountId)}/workers/subdomain`;
+    const sent: Lib_Cloudflare_Runner_GetWorkersSubdomain_Sent = await Runner.send(token, 'GET', path, undefined);
+
+    if (sent['ok'] === false || sent['envelope']['success'] === false) {
+      // Cloudflare answers 404 or error 10007 when the account has no workers.dev subdomain yet.
+      const notRegistered: Lib_Cloudflare_Runner_GetWorkersSubdomain_NotRegistered = sent['status'] === 404
+        || (sent['envelope']['errors'] ?? []).some((error) => error['code'] === WORKERS_SUBDOMAIN_MISSING_CODE);
+
+      if (notRegistered === true) {
+        return undefined;
+      }
+
+      throw new Error(Runner.describeFailure('GET', path, sent));
+    }
+
+    return cloudflareWorkersSubdomainSchema.parse(sent['envelope']['result'])['subdomain'];
+  }
+
+  /**
    * Lib - Cloudflare - Get Workers Plan.
    *
    * Reads the account's subscriptions and reports Workers Paid when any live one
@@ -704,8 +849,8 @@ export class Runner {
   /**
    * Lib - Cloudflare - List Worker Domains.
    *
-   * Reads the zone's Workers custom domains as each hostname and the Worker it
-   * belongs to.
+   * Reads the Workers custom domains of a zone, or of the whole account without
+   * one, as each hostname and the Worker it belongs to.
    *
    * @param {Lib_Cloudflare_Runner_ListWorkerDomains_Token}     token     - Token.
    * @param {Lib_Cloudflare_Runner_ListWorkerDomains_AccountId} accountId - Account id.
@@ -716,7 +861,8 @@ export class Runner {
    * @since 1.2.0
    */
   public static async listWorkerDomains(token: Lib_Cloudflare_Runner_ListWorkerDomains_Token, accountId: Lib_Cloudflare_Runner_ListWorkerDomains_AccountId, zoneId: Lib_Cloudflare_Runner_ListWorkerDomains_ZoneId): Lib_Cloudflare_Runner_ListWorkerDomains_Returns {
-    const result: Lib_Cloudflare_Runner_ListWorkerDomains_Result = await Runner.request(token, 'GET', `/accounts/${accountId}/workers/domains?zone_id=${zoneId}`, undefined);
+    const query: Lib_Cloudflare_Runner_ListWorkerDomains_Query = (zoneId === undefined) ? '' : `?zone_id=${zoneId}`;
+    const result: Lib_Cloudflare_Runner_ListWorkerDomains_Result = await Runner.request(token, 'GET', `/accounts/${accountId}/workers/domains${query}`, undefined);
     const domains: Lib_Cloudflare_Runner_ListWorkerDomains_Domains = cloudflareWorkerDomainsSchema.parse(result);
 
     return domains.map((domain) => ({
@@ -754,16 +900,18 @@ export class Runner {
   /**
    * Lib - Cloudflare - Deploy Worker.
    *
-   * Runs the bundled Wrangler CLI to publish the Worker from a generated
-   * wrangler.toml, and throws when Wrangler exits with an error.
+   * Runs the bundled Wrangler CLI in the generated wrangler.toml's folder, so it never
+   * loads a .env from where the user ran the CLI, passes the API token only to that
+   * process, and throws when Wrangler exits with an error.
    *
    * @param {Lib_Cloudflare_Runner_DeployWorker_WranglerTomlPath} wranglerTomlPath - Wrangler toml path.
+   * @param {Lib_Cloudflare_Runner_DeployWorker_Token}            token            - Token.
    *
    * @returns {Lib_Cloudflare_Runner_DeployWorker_Returns}
    *
    * @since 1.2.0
    */
-  public static deployWorker(wranglerTomlPath: Lib_Cloudflare_Runner_DeployWorker_WranglerTomlPath): Lib_Cloudflare_Runner_DeployWorker_Returns {
+  public static deployWorker(wranglerTomlPath: Lib_Cloudflare_Runner_DeployWorker_WranglerTomlPath, token: Lib_Cloudflare_Runner_DeployWorker_Token): Lib_Cloudflare_Runner_DeployWorker_Returns {
     const wranglerCliPath: Lib_Cloudflare_Runner_DeployWorker_WranglerCliPath = getWranglerCliPath();
     const deployResult: Lib_Cloudflare_Runner_DeployWorker_DeployResult = spawnSync(process.execPath, [
       wranglerCliPath,
@@ -771,8 +919,14 @@ export class Runner {
       '--config',
       wranglerTomlPath,
     ], {
+      // Wrangler loads .env and .env.local from its working folder, so it runs in the worker's own folder.
+      cwd: dirname(resolve(wranglerTomlPath)),
       encoding: 'utf-8',
       stdio: 'inherit',
+      env: {
+        ...process.env,
+        CLOUDFLARE_API_TOKEN: token,
+      },
     });
 
     if (deployResult['status'] !== 0) {
@@ -801,7 +955,34 @@ export class Runner {
    * @since 1.2.0
    */
   private static async request(token: Lib_Cloudflare_Runner_Request_Token, method: Lib_Cloudflare_Runner_Request_Method, path: Lib_Cloudflare_Runner_Request_Path, body: Lib_Cloudflare_Runner_Request_Body): Lib_Cloudflare_Runner_Request_Returns {
-    const response: Lib_Cloudflare_Runner_Request_Response = await fetch(`${CLOUDFLARE_API_BASE}${path}`, {
+    const sent: Lib_Cloudflare_Runner_Request_Sent = await Runner.send(token, method, path, body);
+
+    if (sent['ok'] === false || sent['envelope']['success'] === false) {
+      throw new Error(Runner.describeFailure(method, path, sent));
+    }
+
+    return sent['envelope']['result'];
+  }
+
+  /**
+   * Lib - Cloudflare - Send.
+   *
+   * Sends an authenticated request to the Cloudflare v4 API and returns the HTTP
+   * status with the validated envelope, so callers can read paging or error codes.
+   *
+   * @param {Lib_Cloudflare_Runner_Send_Token}  token  - Token.
+   * @param {Lib_Cloudflare_Runner_Send_Method} method - Method.
+   * @param {Lib_Cloudflare_Runner_Send_Path}   path   - Path.
+   * @param {Lib_Cloudflare_Runner_Send_Body}   body   - Body.
+   *
+   * @private
+   *
+   * @returns {Lib_Cloudflare_Runner_Send_Returns}
+   *
+   * @since 1.3.0
+   */
+  private static async send(token: Lib_Cloudflare_Runner_Send_Token, method: Lib_Cloudflare_Runner_Send_Method, path: Lib_Cloudflare_Runner_Send_Path, body: Lib_Cloudflare_Runner_Send_Body): Lib_Cloudflare_Runner_Send_Returns {
+    const response: Lib_Cloudflare_Runner_Send_Response = await fetch(`${CLOUDFLARE_API_BASE}${path}`, {
       method,
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -809,24 +990,43 @@ export class Runner {
       },
       ...((body !== undefined) ? { body: JSON.stringify(body) } : {}),
     });
-    const responseData: Lib_Cloudflare_Runner_Request_ResponseData = await response.json();
-    const envelope: Lib_Cloudflare_Runner_Request_Envelope = cloudflareEnvelopeSchema.parse(responseData);
+    const responseData: Lib_Cloudflare_Runner_Send_ResponseData = await response.json();
 
-    if (response['ok'] === false || envelope['success'] === false) {
-      let errorDetails: Lib_Cloudflare_Runner_Request_ErrorDetails = `HTTP ${String(response['status'])}`;
+    return {
+      ok: response['ok'],
+      status: response['status'],
+      envelope: cloudflareEnvelopeSchema.parse(responseData),
+    };
+  }
 
-      if (
-        envelope['errors'] !== undefined
-        && envelope['errors'] !== null
-        && envelope['errors'].length > 0
-      ) {
-        errorDetails = envelope['errors'].map((error) => `${String(error['code'])}: ${error['message']}`).join(', ');
-      }
+  /**
+   * Lib - Cloudflare - Describe Failure.
+   *
+   * Builds the error message for a failed Cloudflare call from its error codes and
+   * messages, or from the HTTP status when Cloudflare sent none.
+   *
+   * @param {Lib_Cloudflare_Runner_DescribeFailure_Method} method - Method.
+   * @param {Lib_Cloudflare_Runner_DescribeFailure_Path}   path   - Path.
+   * @param {Lib_Cloudflare_Runner_DescribeFailure_Sent}   sent   - Sent.
+   *
+   * @private
+   *
+   * @returns {Lib_Cloudflare_Runner_DescribeFailure_Returns}
+   *
+   * @since 1.3.0
+   */
+  private static describeFailure(method: Lib_Cloudflare_Runner_DescribeFailure_Method, path: Lib_Cloudflare_Runner_DescribeFailure_Path, sent: Lib_Cloudflare_Runner_DescribeFailure_Sent): Lib_Cloudflare_Runner_DescribeFailure_Returns {
+    let errorDetails: Lib_Cloudflare_Runner_DescribeFailure_ErrorDetails = `HTTP ${String(sent['status'])}`;
 
-      throw new Error(`Cloudflare API ${method} ${path} failed: ${errorDetails}`);
+    if (
+      sent['envelope']['errors'] !== undefined
+      && sent['envelope']['errors'] !== null
+      && sent['envelope']['errors'].length > 0
+    ) {
+      errorDetails = sent['envelope']['errors'].map((error) => `${String(error['code'])}: ${error['message']}`).join(', ');
     }
 
-    return envelope['result'];
+    return `Cloudflare API ${method} ${path} failed: ${errorDetails}`;
   }
 
   /**
@@ -857,6 +1057,37 @@ export class Runner {
       }
 
       throw error;
+    }
+  }
+
+  /**
+   * Lib - Cloudflare - Is Active Token At.
+   *
+   * Calls one token verify endpoint and reports whether it accepted the token as
+   * active. Network and parsing failures count as not accepted.
+   *
+   * @param {Lib_Cloudflare_Runner_IsActiveTokenAt_Token} token - Token.
+   * @param {Lib_Cloudflare_Runner_IsActiveTokenAt_Path}  path  - Path.
+   *
+   * @private
+   *
+   * @returns {Lib_Cloudflare_Runner_IsActiveTokenAt_Returns}
+   *
+   * @since 1.3.0
+   */
+  private static async isActiveTokenAt(token: Lib_Cloudflare_Runner_IsActiveTokenAt_Token, path: Lib_Cloudflare_Runner_IsActiveTokenAt_Path): Lib_Cloudflare_Runner_IsActiveTokenAt_Returns {
+    try {
+      const sent: Lib_Cloudflare_Runner_IsActiveTokenAt_Sent = await Runner.send(token, 'GET', path, undefined);
+
+      if (sent['ok'] === false || sent['envelope']['success'] === false) {
+        return false;
+      }
+
+      const verified: Lib_Cloudflare_Runner_IsActiveTokenAt_Verified = cloudflareTokenVerifySchema.safeParse(sent['envelope']['result']);
+
+      return verified['success'] === true && verified['data']['status'] === 'active';
+    } catch {
+      return false;
     }
   }
 

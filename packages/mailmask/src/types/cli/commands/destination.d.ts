@@ -59,3 +59,44 @@ export type Cli_Commands_Destination_SetDestinationPhone_Config = { [Key in keyo
 export type Cli_Commands_Destination_SetDestinationPhone_Destination = Lib_Schema_DestinationConfig | undefined;
 
 export type Cli_Commands_Destination_SetDestinationPhone_PhoneAliases = string[];
+
+export type Cli_Commands_Destination_SetDestinationPhone_NormalizedPhone = string | undefined;
+
+/**
+ * CLI - Commands - Destination - Update Destination.
+ *
+ * @since 1.3.0
+ */
+export type Cli_Commands_Destination_UpdateDestination_ConfigPath = string;
+
+export type Cli_Commands_Destination_UpdateDestination_Name = string;
+
+export type Cli_Commands_Destination_UpdateDestination_Updates_Name = string | undefined;
+
+export type Cli_Commands_Destination_UpdateDestination_Updates_Email = string | undefined;
+
+export type Cli_Commands_Destination_UpdateDestination_Updates_Phone = string | null | undefined;
+
+export type Cli_Commands_Destination_UpdateDestination_Updates = {
+  name?: Cli_Commands_Destination_UpdateDestination_Updates_Name;
+  email?: Cli_Commands_Destination_UpdateDestination_Updates_Email;
+  phone?: Cli_Commands_Destination_UpdateDestination_Updates_Phone;
+};
+
+export type Cli_Commands_Destination_UpdateDestination_Returns = { [Key in keyof Lib_Schema_DestinationConfig]: Lib_Schema_DestinationConfig[Key] };
+
+export type Cli_Commands_Destination_UpdateDestination_Config = { [Key in keyof Lib_Schema_ConfigSchema]: Lib_Schema_ConfigSchema[Key] };
+
+export type Cli_Commands_Destination_UpdateDestination_DestinationIndex = number;
+
+export type Cli_Commands_Destination_UpdateDestination_ExistingDestination = Lib_Schema_DestinationConfig | undefined;
+
+export type Cli_Commands_Destination_UpdateDestination_NextName = string;
+
+export type Cli_Commands_Destination_UpdateDestination_Email = string;
+
+export type Cli_Commands_Destination_UpdateDestination_Phone = string | undefined;
+
+export type Cli_Commands_Destination_UpdateDestination_PhoneAliases = string[];
+
+export type Cli_Commands_Destination_UpdateDestination_Parsed = { [Key in keyof Lib_Schema_DestinationConfig]: Lib_Schema_DestinationConfig[Key] };

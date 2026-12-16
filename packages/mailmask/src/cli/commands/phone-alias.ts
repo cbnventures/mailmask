@@ -56,6 +56,24 @@ import type {
   Cli_Commands_PhoneAlias_SetPhoneAliasExpiry_Number,
   Cli_Commands_PhoneAlias_SetPhoneAliasExpiry_PhoneAlias,
   Cli_Commands_PhoneAlias_SetPhoneAliasExpiry_Returns,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_AllowedSenders,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_BlockedSenders,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Candidate,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Config,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_ConfigPath,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Destination,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_DestinationName,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Enabled,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_ExistingPhoneAlias,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_ExpiresAt,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Label,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_NormalizedNumber,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Number,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_PhoneAliases,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_PhoneAliasIndex,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Returns,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_UpdatedPhoneAlias,
+  Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates,
 } from '../../types/cli/commands/phone-alias.d.ts';
 
 /**
@@ -83,7 +101,7 @@ async function addPhoneAlias(configPath: Cli_Commands_PhoneAlias_AddPhoneAlias_C
   }
 
   if (destination['phone'] === undefined) {
-    throw new Error(`Destination "${options['destination']}" has no phone number. Run "mm destination phone ${options['destination']} <number>" first.`);
+    throw new Error(`Destination "${options['destination']}" has no phone number. Run "npx mailmask destination phone ${options['destination']} <number>" first.`);
   }
 
   if (destination['phone'] === number) {
@@ -113,7 +131,7 @@ async function addPhoneAlias(configPath: Cli_Commands_PhoneAlias_AddPhoneAlias_C
     const owned: Cli_Commands_PhoneAlias_AddPhoneAlias_Owned = await getPhoneProviderAdapter(provider['type']).ownsNumber(provider, number);
 
     if (owned === false) {
-      throw new Error(`"${number}" is not on the "${provider['name']}" account. Search with "mm phone search ${provider['name']}" and add it with --buy, or buy it in the provider's dashboard first.`);
+      throw new Error(`"${number}" is not on the "${provider['name']}" account. Search with "npx mailmask phone search ${provider['name']}" and add it with --buy, or buy it in the provider's dashboard first.`);
     }
   }
 
@@ -134,7 +152,7 @@ async function addPhoneAlias(configPath: Cli_Commands_PhoneAlias_AddPhoneAlias_C
  * CLI - Commands - Phone Alias - Search Phone Numbers.
  *
  * Lists numbers a provider can sell, so the user can pick one to buy with
- * "mm phone add --buy". Searching never buys anything.
+ * "npx mailmask phone add --buy". Searching never buys anything.
  *
  * @param {Cli_Commands_PhoneAlias_SearchPhoneNumbers_ConfigPath}   configPath   - Config path.
  * @param {Cli_Commands_PhoneAlias_SearchPhoneNumbers_ProviderName} providerName - Provider name.
@@ -219,6 +237,101 @@ function setPhoneAliasExpiry(configPath: Cli_Commands_PhoneAlias_SetPhoneAliasEx
   saveConfig(configPath, config);
 
   return expiresAt;
+}
+
+/**
+ * CLI - Commands - Phone Alias - Update Phone Alias.
+ *
+ * Updates editable fields on a phone alias (destination, label, enabled,
+ * expiry, allowed senders, or blocked senders). Number and provider remain
+ * bound to the provider account that owns the number.
+ *
+ * @param {Cli_Commands_PhoneAlias_UpdatePhoneAlias_ConfigPath} configPath - Config path.
+ * @param {Cli_Commands_PhoneAlias_UpdatePhoneAlias_Number}     number     - Number.
+ * @param {Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates}    updates    - Updates.
+ *
+ * @returns {Cli_Commands_PhoneAlias_UpdatePhoneAlias_Returns}
+ *
+ * @since 1.3.0
+ */
+function updatePhoneAlias(configPath: Cli_Commands_PhoneAlias_UpdatePhoneAlias_ConfigPath, number: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Number, updates: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Updates): Cli_Commands_PhoneAlias_UpdatePhoneAlias_Returns {
+  const config: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Config = configSchema.parse(loadConfig(configPath));
+  const phoneAliases: Cli_Commands_PhoneAlias_UpdatePhoneAlias_PhoneAliases = config['phone_aliases'] ?? [];
+  const normalizedNumber: Cli_Commands_PhoneAlias_UpdatePhoneAlias_NormalizedNumber = normalizePhoneNumber(number);
+  const phoneAliasIndex: Cli_Commands_PhoneAlias_UpdatePhoneAlias_PhoneAliasIndex = phoneAliases.findIndex((configPhoneAlias) => configPhoneAlias['number'] === normalizedNumber);
+  const existingPhoneAlias: Cli_Commands_PhoneAlias_UpdatePhoneAlias_ExistingPhoneAlias = phoneAliases[phoneAliasIndex];
+
+  if (phoneAliasIndex === -1 || existingPhoneAlias === undefined) {
+    throw new Error(`Phone alias "${number}" does not exist.`);
+  }
+
+  const destinationName: Cli_Commands_PhoneAlias_UpdatePhoneAlias_DestinationName = updates['destination'] ?? existingPhoneAlias['destination'];
+  const destination: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Destination = config['destinations'].find((configDestination) => configDestination['name'] === destinationName);
+
+  if (destination === undefined) {
+    throw new Error(`Destination "${destinationName}" does not exist.`);
+  }
+
+  if (destination['phone'] === undefined) {
+    throw new Error(`Destination "${destinationName}" has no phone number. Run "npx mailmask destination phone ${destinationName} <number>" first.`);
+  }
+
+  if (destination['phone'] === existingPhoneAlias['number']) {
+    throw new Error(`"${existingPhoneAlias['number']}" is the destination's own phone number, so it cannot also be a phone alias.`);
+  }
+
+  let label: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Label = existingPhoneAlias['label'];
+
+  if (updates['label'] === null) {
+    label = undefined;
+  } else if (updates['label'] !== undefined) {
+    label = (updates['label'].trim() !== '') ? updates['label'].trim() : undefined;
+  }
+
+  const enabled: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Enabled = updates['enabled'] ?? existingPhoneAlias['enabled'];
+  let expiresAt: Cli_Commands_PhoneAlias_UpdatePhoneAlias_ExpiresAt = existingPhoneAlias['expires_at'];
+
+  if (updates['expires'] === null) {
+    expiresAt = undefined;
+  } else if (updates['expires'] !== undefined) {
+    expiresAt = parseExpiry(updates['expires'], Date.now());
+  }
+
+  let allowedSenders: Cli_Commands_PhoneAlias_UpdatePhoneAlias_AllowedSenders = existingPhoneAlias['allowed_senders'];
+
+  if (updates['allowedSenders'] === null) {
+    allowedSenders = undefined;
+  } else if (updates['allowedSenders'] !== undefined) {
+    allowedSenders = (updates['allowedSenders'].length > 0) ? updates['allowedSenders'] : undefined;
+  }
+
+  let blockedSenders: Cli_Commands_PhoneAlias_UpdatePhoneAlias_BlockedSenders = existingPhoneAlias['blocked_senders'];
+
+  if (updates['blockedSenders'] === null) {
+    blockedSenders = undefined;
+  } else if (updates['blockedSenders'] !== undefined) {
+    blockedSenders = (updates['blockedSenders'].length > 0) ? updates['blockedSenders'] : undefined;
+  }
+
+  const candidate: Cli_Commands_PhoneAlias_UpdatePhoneAlias_Candidate = {
+    number: existingPhoneAlias['number'],
+    provider: existingPhoneAlias['provider'],
+    destination: destination['name'],
+    ...((label !== undefined) ? { label } : {}),
+    enabled,
+    ...((expiresAt !== undefined) ? { expires_at: expiresAt } : {}),
+    ...((allowedSenders !== undefined) ? { allowed_senders: allowedSenders } : {}),
+    ...((blockedSenders !== undefined) ? { blocked_senders: blockedSenders } : {}),
+  };
+  const updatedPhoneAlias: Cli_Commands_PhoneAlias_UpdatePhoneAlias_UpdatedPhoneAlias = phoneAliasSchema.parse(candidate);
+
+  phoneAliases.splice(phoneAliasIndex, 1, updatedPhoneAlias);
+
+  Reflect.set(config, 'phone_aliases', phoneAliases);
+
+  saveConfig(configPath, config);
+
+  return updatedPhoneAlias;
 }
 
 /**
@@ -331,4 +444,5 @@ export {
   searchPhoneNumbers,
   setPhoneAliasEnabled,
   setPhoneAliasExpiry,
+  updatePhoneAlias,
 };

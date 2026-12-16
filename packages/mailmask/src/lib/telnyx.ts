@@ -267,7 +267,7 @@ export class Runner {
    * Lib - Telnyx - Check Credentials.
    *
    * Reads the account balance, the cheapest call that needs a valid API key,
-   * so "mm phone provider check" can tell a bad key apart from a network error.
+   * so "npx mailmask phone provider check" can tell a bad key apart from a network error.
    *
    * @param {Lib_Telnyx_Runner_CheckCredentials_Provider} provider - Provider.
    *

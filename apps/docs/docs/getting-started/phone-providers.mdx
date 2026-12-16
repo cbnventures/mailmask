@@ -28,7 +28,7 @@ Connect a Telnyx or Plivo account so its numbers can become phone aliases that f
 ## Requirements
 
 - **A provider account with funds** — Buying numbers and sending texts, forwarded or your own, are billed by the provider.
-- **A deployed Worker with its custom domain** — Providers post texts to `https://<base_domain>/phone/<provider>/messages`, as [Deployment](/docs/getting-started/deployment/) sets up.
+- **A deployed Worker** — Providers post texts to `https://<base_domain>/phone/<provider>/messages`, or to the Worker's `workers.dev` address when there is no custom domain, as [Deployment](/docs/getting-started/deployment/#deploying-without-a-custom-domain) sets up.
 - **Number registration where your country needs it** — In the United States, texting from local numbers usually needs a 10DLC campaign, and toll-free numbers need verification. Each provider handles this in its own dashboard.
 
 ## Telnyx
@@ -41,8 +41,8 @@ Connect a Telnyx or Plivo account so its numbers can become phone aliases that f
 ### Add the Account
 
 ```bash
-mm phone provider add-telnyx telnyx --api-key KEYxxxxxxxx --public-key "base64-public-key"
-mm phone provider check telnyx
+npx mailmask phone provider add-telnyx telnyx --api-key KEYxxxxxxxx --public-key "base64-public-key"
+npx mailmask phone provider check telnyx
 ```
 
 ### Destination Countries
@@ -65,8 +65,8 @@ Telnyx lets a messaging profile text only the countries you list. Mailmask leave
 ### Add the Account
 
 ```bash
-mm phone provider add-plivo plivo --auth-id MAxxxxxxxxxxxxxxxxxx --auth-token "auth-token"
-mm phone provider check plivo
+npx mailmask phone provider add-plivo plivo --auth-id MAxxxxxxxxxxxxxxxxxx --auth-token "auth-token"
+npx mailmask phone provider check plivo
 ```
 
 ### Destination Countries
@@ -83,14 +83,14 @@ Plivo sets the countries an account may text under **Messaging > Settings > Geo 
 
 ```bash
 # Find, buy, and forward a number in one go.
-mm phone search telnyx --country US --area-code 555
-mm phone add +15550100100 --provider telnyx --destination personal --buy --yes
+npx mailmask phone search telnyx --country US --area-code 555
+npx mailmask phone add +15550100100 --provider telnyx --destination personal --buy --yes
 
 # Apply it, which also points the number at the Worker.
-mm deploy
+npx mailmask deploy
 
 # Point the numbers again without a full deploy.
-mm phone provider connect
+npx mailmask phone provider connect
 ```
 
 :::warning
@@ -99,6 +99,6 @@ Provider credentials are stored in `config.json` and copied to `.wrangler/mailma
 
 ## Troubleshooting
 
-- **Texts never arrive** — Run `mm phone provider connect`, then check that the <Terminology title="Your Worker's own web addresses" to="/docs/reference/terminology#cloudflare-and-deploy">custom domain</Terminology> on the base domain is attached, since deploy only warns when it can't attach one.
+- **Texts never arrive** — Run `npx mailmask phone provider connect`, then check that the <Terminology title="Your Worker's own web addresses" to="/docs/reference/terminology#cloudflare-and-deploy">custom domain</Terminology> on the base domain is attached, since deploy only warns when it can't attach one. Without a base domain, check that deploy printed a `workers.dev` address.
 - **The provider reports `401` from the Worker** — The saved public key or auth token doesn't match the account. Copy it again and deploy.
 - **Texts fail with a `4xx` from the provider** — The number may still need 10DLC or toll-free registration, the account may need funds, or the destination country may not be allowed.

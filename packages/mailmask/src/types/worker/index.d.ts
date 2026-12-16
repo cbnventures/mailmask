@@ -82,6 +82,8 @@ export type Worker_Index_CreateWorker_Fetch_Returns = Promise<Response>;
 
 export type Worker_Index_CreateWorker_Fetch_RequestUrl = URL;
 
+export type Worker_Index_CreateWorker_Fetch_BaseDomain = string | undefined;
+
 export type Worker_Index_CreateWorker_Fetch_RedirectUrl = URL;
 
 export type Worker_Index_CreateWorker_Fetch_PhoneWebhookMatch = RegExpMatchArray | null;

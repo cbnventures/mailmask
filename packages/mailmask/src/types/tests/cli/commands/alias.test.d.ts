@@ -62,6 +62,15 @@ export type Tests_Cli_Commands_Alias_AliasCommands_RejectsDuplicatesAndUnknownDe
 };
 
 /**
+ * Tests - CLI - Commands - Alias - Alias Commands - Updates Every Alias Field And Validates Changes.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Cli_Commands_Alias_AliasCommands_UpdatesEveryAliasFieldAndValidatesChanges_Updated = { [Key in keyof Lib_Schema_AliasConfig]: Lib_Schema_AliasConfig[Key] };
+
+export type Tests_Cli_Commands_Alias_AliasCommands_UpdatesEveryAliasFieldAndValidatesChanges_Cleared = { [Key in keyof Lib_Schema_AliasConfig]: Lib_Schema_AliasConfig[Key] };
+
+/**
  * Tests - CLI - Commands - Alias - Generate Address - Generates Word And Random Styles.
  *
  * @since 0.0.1

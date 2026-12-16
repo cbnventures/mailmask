@@ -41,16 +41,16 @@ With direct commands, `-s` picks the generated style, `words` (the default) or `
 
 ```bash
 # Memorable two-word address (the default style).
-mm alias add -d personal -l "Online shopping"
+npx mailmask alias add -d personal -l "Online shopping"
 
 # Random characters.
-mm alias add -d personal -s random -l "Forum account"
+npx mailmask alias add -d personal -s random -l "Forum account"
 
 # A custom address that expires in 7 days.
-mm alias add -d personal -a trial.signup -e 7d -l "Free trial"
+npx mailmask alias add -d personal -a trial.signup -e 7d -l "Free trial"
 ```
 
-Every command that changes an <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> saves the <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> and reminds you to run `mm deploy` to apply it.
+Every command that changes an <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> saves the <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> and reminds you to run `npx mailmask deploy` to apply it.
 
 ## Expiry
 
@@ -62,10 +62,10 @@ An expiry accepts a duration or a date:
 
 ```bash
 # Extend or shorten an existing alias.
-mm alias expire trial.signup 30d
+npx mailmask alias expire trial.signup 30d
 
 # Keep it forever.
-mm alias expire trial.signup never
+npx mailmask alias expire trial.signup never
 ```
 
 The expiry is stored as an exact timestamp in `expires_at`. Mail arriving at or after that moment is a <Terminology title="Mail an alias turns away instead of forwarding" to="/docs/reference/terminology#aliases-and-mail-flow">refusal</Terminology>, and it is never forwarded.
@@ -78,16 +78,16 @@ Expiry is checked when each message arrives, so an <Terminology title="A stand-i
 
 ```bash
 # Stop accepting mail but keep the address reserved.
-mm alias disable velvet-harbor-42
+npx mailmask alias disable velvet-harbor-42
 
 # Start accepting mail again.
-mm alias enable velvet-harbor-42
+npx mailmask alias enable velvet-harbor-42
 
 # Delete the alias entirely.
-mm alias remove velvet-harbor-42
+npx mailmask alias remove velvet-harbor-42
 ```
 
-These commands, like `mm alias expire`, take the part before the `@` in lowercase, exactly as it is stored, so `velvet-harbor-42` works but `velvet-harbor-42@example.com` doesn't.
+These commands, like `npx mailmask alias expire`, take the part before the `@` in lowercase, exactly as it is stored, so `velvet-harbor-42` works but `velvet-harbor-42@example.com` doesn't.
 
 It is recommended to disable rather than remove an address you no longer want. Either way, the next deploy removes the <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>'s <Terminology title="Sends one alias's mail to Mailmask" to="/docs/reference/terminology#cloudflare-and-deploy">routing rule</Terminology>, so Cloudflare rejects its mail with `Address does not exist`.
 
@@ -97,4 +97,4 @@ With <Terminology title="alias+anything@ still reaches alias@" to="/docs/referen
 
 ## Checking Status
 
-`mm alias list` prints each <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> with its <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>, status, and label. The status is `active`, `disabled`, `expired`, or `expires` followed by the timestamp.
+`npx mailmask alias list` prints each <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> with its <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>, status, and label. The status is `active`, `disabled`, `expired`, or `expires` followed by the timestamp.

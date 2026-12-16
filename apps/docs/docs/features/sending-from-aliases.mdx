@@ -46,7 +46,7 @@ Reply to mail and write new messages from an <Terminology title="A stand-in addr
 }
 ```
 
-Run `mm deploy` after turning it on. Deploy sets up everything sending needs:
+Run `npx mailmask deploy` after turning it on. Deploy sets up everything sending needs:
 
 - **Email Sending** — Onboards the base domain to Cloudflare Email Sending, unless it already is.
 - **DNS records** — Adds the `cf-bounce` MX, SPF, and DKIM records, and a DMARC record when the domain has none, skipping any that already exist.

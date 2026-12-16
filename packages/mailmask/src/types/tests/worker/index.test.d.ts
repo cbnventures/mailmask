@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
 
-import type { Lib_Schema_ConfigSchema } from '../../lib/schema.d.ts';
+import type { Lib_Schema_ConfigSchema, Lib_Schema_SettingsConfig } from '../../lib/schema.d.ts';
 import type { Worker_Index_CreateWorker_Returns } from '../../worker/index.d.ts';
 
 /**
@@ -18,6 +18,17 @@ export type Tests_Worker_Index_BaseConfig = { [Key in keyof Lib_Schema_ConfigSch
 export type Tests_Worker_Index_CreateWorker_DoesNotRedirectOtherHosts_Worker = { [Key in keyof Worker_Index_CreateWorker_Returns]: Worker_Index_CreateWorker_Returns[Key] };
 
 export type Tests_Worker_Index_CreateWorker_DoesNotRedirectOtherHosts_Response = Response;
+
+/**
+ * Tests - Worker - Index - Create Worker - Does Not Redirect Www Without A Base Domain.
+ *
+ * @since 1.3.0
+ */
+export type Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_Settings = { [Key in keyof Lib_Schema_SettingsConfig]: Lib_Schema_SettingsConfig[Key] };
+
+export type Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_Worker = { [Key in keyof Worker_Index_CreateWorker_Returns]: Worker_Index_CreateWorker_Returns[Key] };
+
+export type Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_UndefinedHostResponse = Response;
 
 /**
  * Tests - Worker - Index - Create Worker - Forwards Mail For A Known Alias.

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { aliasSchema, notifierSchema } from '../../lib/schema.js';
+import { aliasSchema, notifierSchema, settingsSchema } from '../../lib/schema.js';
 
 import type {
   Tests_Lib_Schema_AliasSchema_ValidatesAddressesExpiryAndSenderRules_Result,
   Tests_Lib_Schema_NotifierSchema_RequiresHttpsAndNtfyTokens_Result,
   Tests_Lib_Schema_NotifierSchema_ValidatesEverySupportedType_Notifiers,
+  Tests_Lib_Schema_SettingsSchema_TreatsAMissingOrEmptyBaseDomainAsNoCustomDomain_Settings,
 } from '../../types/tests/lib/schema.test.d.ts';
 
 /**
@@ -163,6 +164,42 @@ describe('notifierSchema', () => {
       name: 'email',
       from: 'not-an-email',
       to: 'owner@example.com',
+    })['success']).toBe(false);
+
+    return;
+  });
+
+  return;
+});
+
+/**
+ * Tests - Lib - Schema - Settings Schema.
+ *
+ * @since 1.3.0
+ */
+describe('settingsSchema', () => {
+  it('treats a missing or empty base domain as no custom domain', () => {
+    const settings: Tests_Lib_Schema_SettingsSchema_TreatsAMissingOrEmptyBaseDomainAsNoCustomDomain_Settings = {
+      worker_name: 'mailmask',
+      subaddressing: false,
+      add_alias_headers: true,
+    };
+
+    expect(settingsSchema.safeParse(settings)['success']).toBe(true);
+
+    expect(settingsSchema.safeParse({
+      ...settings,
+      base_domain: '',
+    })['success']).toBe(true);
+
+    expect(settingsSchema.safeParse({
+      ...settings,
+      base_domain: 'mail.example.com',
+    })['success']).toBe(true);
+
+    expect(settingsSchema.safeParse({
+      ...settings,
+      base_domain: 'not a domain',
     })['success']).toBe(false);
 
     return;

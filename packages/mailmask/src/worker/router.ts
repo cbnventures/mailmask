@@ -78,7 +78,13 @@ function resolveRoute(recipient: Worker_Router_ResolveRoute_Recipient, sender: W
   const domain: Worker_Router_ResolveRoute_Domain = recipient.slice(atIndex + 1).toLowerCase();
   let localPart: Worker_Router_ResolveRoute_LocalPart = recipient.slice(0, atIndex).toLowerCase();
 
-  if (atIndex < 0 || domain !== settings['base_domain']) {
+  // Without a custom domain no mail is routed here, so nothing on an empty domain can match.
+  if (
+    atIndex < 0
+    || settings['base_domain'] === undefined
+    || settings['base_domain'] === ''
+    || domain !== settings['base_domain']
+  ) {
     return {
       action: 'reject',
       reason: 'Recipient domain is not handled by this Worker',

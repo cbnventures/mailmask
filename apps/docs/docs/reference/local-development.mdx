@@ -35,9 +35,17 @@ npm run dev
 
 ## Config Resolution
 
-The dev script finds the first `config.json` in the project root or your platform config directory. On every run, it regenerates `wrangler.toml` beside that file and refreshes the Worker entry and bundled config in `.wrangler/mailmask/`. The generated entry imports the TypeScript source, so both code and config changes are picked up without a build or manual cleanup.
+The dev script picks `config.json` the same way the CLI does: `--config <path>` (or `-c`), then `--worker <name>` (or `-w`), then the first one found in the current directory, the project root, the top-level `~/.config/mailmask/` folder, and each worker folder. When several exist and you passed neither flag, it says which one it used.
 
-Remove `unknown_alias_action` and `default_destination` from `config.json` (or run any `mm` command that saves it) before `npm run dev`, because the dev script doesn't drop them.
+The script hands Wrangler the `CLOUDFLARE_API_TOKEN` from the `.env` next to that `config.json` (or from your shell when that `.env` doesn't have it), so a different token exported in your shell can't take the worker's place. Wrangler runs in the folder of the generated `wrangler.toml`, which is the worker folder, so a `.env` in the folder you run the script from isn't loaded. Wrangler is also told not to bind that worker `.env` into the local Worker, so your deploy token never reaches it; put local Worker values in `.dev.vars`, which still loads. When no `config.json` exists yet, the script tells you to run `npx mailmask worker create <name>` first.
+
+```bash
+npm run dev:worker --workspace mailmask -- --worker client-a
+```
+
+On every run, it regenerates `wrangler.toml` beside that file and refreshes the Worker entry and bundled config in `.wrangler/mailmask/`. The bundled `config.json` holds your provider keys and notifier tokens, so it's written readable only by you (`0600`). The generated entry imports the TypeScript source, so both code and config changes are picked up without a build or manual cleanup.
+
+Remove `unknown_alias_action` and `default_destination` from `config.json` (or run any `npx mailmask` command that saves it) before `npm run dev`, because the dev script doesn't drop them.
 
 ## Simulating Inbound Mail
 

@@ -1,12 +1,33 @@
 /**
- * Lib - Regex - Pattern Cloudflare API Token.
+ * Lib - Regex - Pattern Cloudflare Account ID.
  *
- * Captures the CLOUDFLARE_API_TOKEN value from a .env file, tolerating optional
- * single or double quotes around the token so loadToken can read it back.
+ * Matches a Cloudflare account ID, which is 32 hexadecimal characters, so a
+ * malformed CLOUDFLARE_ACCOUNT_ID is refused before any API call.
  *
- * @since 2.0.0
+ * @since 0.0.0
  */
-export const PATTERN_CLOUDFLARE_API_TOKEN = /CLOUDFLARE_API_TOKEN=["']?([^\s"']+)["']?/;
+export const PATTERN_CLOUDFLARE_ACCOUNT_ID = /^[0-9a-fA-F]{32}$/;
+
+/**
+ * Lib - Regex - Pattern Control Character.
+ *
+ * Matches one C0 control, DEL, or C1 control character, which a terminal may
+ * act on when an account name from the API is printed.
+ *
+ * @since 0.0.0
+ */
+export const PATTERN_CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
+
+/**
+ * Lib - Regex - Pattern Env Line.
+ *
+ * Matches one trimmed KEY=value line of a .env file the way Nova's Bootstrap.loadEnv
+ * does, capturing the key and the raw value. Comment lines, "export KEY=value" lines,
+ * and look-alike keys such as OLD_CLOUDFLARE_API_TOKEN keep their own key or never match.
+ *
+ * @since 0.0.0
+ */
+export const PATTERN_ENV_LINE = /^([A-Z_][A-Z0-9_]*)=([\s\S]*)$/;
 
 /**
  * Lib - Regex - Pattern Line Break.

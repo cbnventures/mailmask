@@ -8,6 +8,9 @@ import type {
   Tests_Worker_Index_BaseConfig,
   Tests_Worker_Index_CreateWorker_DoesNotRedirectOtherHosts_Response,
   Tests_Worker_Index_CreateWorker_DoesNotRedirectOtherHosts_Worker,
+  Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_Settings,
+  Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_UndefinedHostResponse,
+  Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_Worker,
   Tests_Worker_Index_CreateWorker_ForwardsMailForAKnownAlias_Message,
   Tests_Worker_Index_CreateWorker_ForwardsMailForAKnownAlias_Worker,
   Tests_Worker_Index_CreateWorker_RedirectsWwwRootAndOtherMethodsToTheBaseDomain_PostResponse,
@@ -245,6 +248,24 @@ describe('createWorker', () => {
     expect(response.status).toBe(200);
 
     expect(response.headers.get('Location')).toBeNull();
+
+    return;
+  });
+
+  it('does not redirect www without a base domain', async () => {
+    const settings: Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_Settings = { ...baseConfig['settings'] };
+
+    Reflect.deleteProperty(settings, 'base_domain');
+
+    const worker: Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_Worker = createWorker({
+      ...baseConfig,
+      settings,
+    });
+    const undefinedHostResponse: Tests_Worker_Index_CreateWorker_DoesNotRedirectWwwWithoutABaseDomain_UndefinedHostResponse = await worker.fetch(new Request('https://www.undefined/', { method: 'GET' }));
+
+    expect(undefinedHostResponse.status).toBe(200);
+
+    expect(undefinedHostResponse.headers.get('Location')).toBeNull();
 
     return;
   });

@@ -13,7 +13,7 @@ import {
 } from 'vitest';
 
 /**
- * Mailmask CLI Test - Config.
+ * Mailmask CLI - Config.
  *
  * Models the minimal valid configuration shared by the command and settings
  * tests so checkJs can validate fixture mutations without broad any types.
@@ -24,7 +24,7 @@ import {
  */
 
 /**
- * Mailmask CLI Test - Repository Root.
+ * Mailmask CLI - Repository Root.
  *
  * Locates the checkout so spawned CLI processes use the source under test
  * regardless of the temporary working directory assigned to each case.
@@ -34,7 +34,7 @@ import {
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Mailmask CLI Test - CLI Path.
+ * Mailmask CLI - CLI Path.
  *
  * Points at the TypeScript CLI entry so integration assertions exercise the
  * current source instead of a potentially stale build artifact.
@@ -44,7 +44,7 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cliPath = join(repositoryRoot, 'packages', 'mailmask', 'src', 'cli', 'index.ts');
 
 /**
- * Mailmask CLI Test - TSX Loader Path.
+ * Mailmask CLI - TSX Loader Path.
  *
  * Resolves the repository-owned TypeScript loader so subprocesses use the
  * same pinned dependency without opening the TSX CLI's IPC socket.
@@ -54,7 +54,7 @@ const cliPath = join(repositoryRoot, 'packages', 'mailmask', 'src', 'cli', 'inde
 const tsxLoaderPath = createRequire(import.meta.url).resolve('tsx');
 
 /**
- * Mailmask CLI Test - Original Xdg Config Home.
+ * Mailmask CLI - Original Xdg Config Home.
  *
  * Preserves the caller's config lookup environment so the suite can restore
  * it after isolating modules that resolve persistent paths during import.
@@ -64,7 +64,17 @@ const tsxLoaderPath = createRequire(import.meta.url).resolve('tsx');
 const originalXdgConfigHome = process.env['XDG_CONFIG_HOME'];
 
 /**
- * Mailmask CLI Test - Module Config Directory.
+ * Mailmask CLI - Original App Data.
+ *
+ * Saved so Windows runs restore the real APPDATA after the module config
+ * directory takes its place.
+ *
+ * @since 0.0.0
+ */
+const originalAppData = process.env['APPDATA'];
+
+/**
+ * Mailmask CLI - Module Config Directory.
  *
  * Keeps import-time Bootstrap state away from the user's real config
  * directory while still exercising the production path-resolution code.
@@ -74,9 +84,10 @@ const originalXdgConfigHome = process.env['XDG_CONFIG_HOME'];
 const moduleConfigDirectory = mkdtempSync(join(tmpdir(), 'mailmask-module-test-'));
 
 Reflect.set(process.env, 'XDG_CONFIG_HOME', moduleConfigDirectory);
+Reflect.set(process.env, 'APPDATA', moduleConfigDirectory);
 
 /**
- * Mailmask CLI Test - Source Modules.
+ * Mailmask CLI - Source Modules.
  *
  * Imported after the isolated config directory is active because deploy resolves
  * its persistent token path while the module is initialized.
@@ -90,7 +101,7 @@ const sourceModules = await Promise.all([
 ]);
 
 /**
- * Mailmask CLI Test - Deploy.
+ * Mailmask CLI - Deploy.
  *
  * Exposes the deploy command from the isolated dynamic import so its invalid
  * configuration exit behavior can be asserted without a Cloudflare deploy.
@@ -100,7 +111,7 @@ const sourceModules = await Promise.all([
 const deploy = sourceModules[0]['deploy'];
 
 /**
- * Mailmask CLI Test - Update Settings.
+ * Mailmask CLI - Update Settings.
  *
  * Exposes the settings mutation from the isolated dynamic import so tests can
  * verify that validation completes before the config file is overwritten.
@@ -110,7 +121,7 @@ const deploy = sourceModules[0]['deploy'];
 const updateSettings = sourceModules[1]['updateSettings'];
 
 /**
- * Mailmask CLI Test - Destination Menu.
+ * Mailmask CLI - Destination Menu.
  *
  * Exposes the interactive destination menu so injected prompt answers can
  * verify the reminder printed after a successful removal.
@@ -120,7 +131,7 @@ const updateSettings = sourceModules[1]['updateSettings'];
 const destinationMenu = sourceModules[2]['destinationMenu'];
 
 /**
- * Mailmask CLI Test - Settings Flow.
+ * Mailmask CLI - Settings Flow.
  *
  * Exposes the interactive settings flow so injected prompt answers can verify
  * the deploy reminder printed after valid settings are saved.
@@ -130,7 +141,7 @@ const destinationMenu = sourceModules[2]['destinationMenu'];
 const settingsFlow = sourceModules[2]['settingsFlow'];
 
 /**
- * Mailmask CLI Test - Test Directory.
+ * Mailmask CLI - Test Directory.
  *
  * Holds the per-test working directory containing the configuration consumed
  * by direct calls and spawned CLI processes.
@@ -140,7 +151,7 @@ const settingsFlow = sourceModules[2]['settingsFlow'];
 let testDirectory = '';
 
 /**
- * Mailmask CLI Test - Config Path.
+ * Mailmask CLI - Config Path.
  *
  * Tracks the config fixture inside the current temporary directory so every
  * command under test reads and writes the same isolated file.
@@ -150,7 +161,7 @@ let testDirectory = '';
 let configPath = '';
 
 /**
- * Mailmask CLI Test - Original API Token.
+ * Mailmask CLI - Original API Token.
  *
  * Preserves any token inherited by the test runner so deploy authentication
  * can be stubbed temporarily without leaking environment changes.
@@ -160,7 +171,7 @@ let configPath = '';
 let originalApiToken = /** @type {string | undefined} */ (undefined);
 
 /**
- * Mailmask CLI Test - Create Config.
+ * Mailmask CLI - Create Config.
  *
  * Creates a minimal valid configuration that individual cases can mutate
  * before invoking validation or settings persistence.
@@ -187,7 +198,7 @@ function createConfig() {
 }
 
 /**
- * Mailmask CLI Test - Save Config.
+ * Mailmask CLI - Save Config.
  *
  * Writes a configuration fixture using the same formatted JSON shape users
  * edit, allowing tests to assert that failed updates leave bytes unchanged.
@@ -205,7 +216,7 @@ function saveConfig(config) {
 }
 
 /**
- * Mailmask CLI Test - Run CLI.
+ * Mailmask CLI - Run CLI.
  *
  * Launches the source CLI in the current fixture directory with its platform
  * config directory isolated from the user's real files.
@@ -229,6 +240,9 @@ function runCli(args) {
       ...process.env,
       NO_COLOR: '1',
       XDG_CONFIG_HOME: join(testDirectory, 'xdg'),
+
+      // Windows reads APPDATA instead, so it points into the test folder too.
+      APPDATA: join(testDirectory, 'xdg'),
     },
   });
 }
@@ -238,6 +252,12 @@ afterAll(() => {
     Reflect.deleteProperty(process.env, 'XDG_CONFIG_HOME');
   } else {
     Reflect.set(process.env, 'XDG_CONFIG_HOME', originalXdgConfigHome);
+  }
+
+  if (originalAppData === undefined) {
+    Reflect.deleteProperty(process.env, 'APPDATA');
+  } else {
+    Reflect.set(process.env, 'APPDATA', originalAppData);
   }
 
   rmSync(moduleConfigDirectory, {
@@ -348,9 +368,9 @@ describe('Mailmask CLI behavior', () => {
 
     const output = stdoutWrite.mock.calls.flat().join('');
 
-    expect(output).toContain('Destination "personal" removed. Run "mm deploy" to apply.');
+    expect(output).toContain('Destination "personal" (person@example.net) removed. Deploy to apply.');
 
-    expect(output).toContain('Settings updated. Run "mm deploy" to apply.');
+    expect(output).toContain('Settings updated. Deploy to apply.');
 
     return;
   });
@@ -364,7 +384,7 @@ describe('Mailmask CLI behavior', () => {
 
     expect(result['status']).toBe(0);
 
-    expect(`${result['stdout']}${result['stderr']}`).toContain('Destination "personal" removed. Run "mm deploy" to apply.');
+    expect(`${result['stdout']}${result['stderr']}`).toContain('Destination "personal" (person@example.net) removed. Run "npx mailmask deploy" to apply.');
 
     return;
   });

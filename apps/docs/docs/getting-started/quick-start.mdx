@@ -1,22 +1,24 @@
 ---
 id: quick-start
 title: Quick Start
-description: Install the Mailmask CLI, add a real inbox, create your first disposable alias, and deploy the Cloudflare Worker that forwards its mail.
+description: Run the Mailmask CLI with npx, add a real inbox, create your first disposable alias, and deploy the Cloudflare Worker that forwards its mail.
 sidebar_position: 1
 keywords:
   - mailmask
   - quick start
-  - installation
+  - npx
   - first alias
   - setup guide
 tags:
   - quickstart
-  - installation
+  - getting-started
 ---
 
 import { Terminology } from '@cbnventures/docusaurus-preset-nova/blocks';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 
-Install the CLI, create your first <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, and deploy the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> that forwards its mail to your real inbox.
+Run the CLI with `npx`, create your first <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, and deploy the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> that forwards its mail to your real inbox.
 
 ## Prerequisites
 
@@ -30,21 +32,28 @@ Install the CLI, create your first <Terminology title="A stand-in address; mail 
 The deploy command never adds the Email Routing mail records; it only attaches the base domain and its `www` host to the Worker as custom domains. If <Terminology title="Cloudflare's mail intake that hands messages to Mailmask" to="/docs/reference/terminology#cloudflare-and-deploy">Cloudflare Email Routing</Terminology> isn't receiving mail for the domain, deploy stops before changing anything and names the dashboard steps to take first.
 :::
 
-## Install
+## Run the CLI
 
-Install the package globally to use the `mm` command anywhere:
+Run Mailmask directly with `npx` without installing anything. If you prefer to install it globally, `npm install -g mailmask` also makes the `mailmask` and short `mm` commands available directly.
 
-```bash
-npm install -g mailmask
-```
+<Tabs groupId="install-state">
+  <TabItem value="npx" label="npx (no install)" default>
 
-Or run it without installing:
+    ```bash
+    npx mailmask
+    ```
 
-```bash
-npx mailmask
-```
+  </TabItem>
+  <TabItem value="global" label="Optional global install (mailmask / mm)">
 
-`mailmask` and `mm` are the same command. The first run copies a starter `config.json` into your platform config directory (for example `~/.config/mailmask/` on macOS and Linux), so you don't need to clone the repository.
+    ```bash
+    npm install -g mailmask
+    ```
+
+  </TabItem>
+</Tabs>
+
+The first run copies a starter `config.json` into the `default` worker folder in your platform config directory (for example `~/.config/mailmask/default/config.json` on macOS and Linux), so you don't need to clone the repository. You can manage additional isolated Worker configs with `npx mailmask worker create <name>` or from the interactive menu.
 
 :::warning
 The starter <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> is sample data. Unless you replace it, deploy registers the sample inbox with Cloudflare and publishes the sample aliases on your domain:
@@ -59,7 +68,7 @@ Replace or remove the samples and set your own <Terminology title="The domain ev
 
 ## First-Time Setup
 
-Run `mm` with no arguments to open the interactive menu, then work through these steps.
+Run `npx mailmask` with no arguments to open the interactive menu, then work through these steps.
 
 1. **Open Settings.** Set the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> name and the email domain, which becomes your <Terminology title="The domain every alias lives on" to="/docs/reference/terminology#cloudflare-and-deploy">base domain</Terminology> and can be your zone's apex domain, such as `example.com`, or a [subdomain set up in Email Routing](/docs/getting-started/deployment/#cloudflare-requirements).
 2. **Remove the sample aliases.** Under **Manage Aliases**, choose **Modify**, pick `velvet-harbor-42`, choose **Remove**, and confirm, then do the same for `trial-signup`.
@@ -68,46 +77,49 @@ Run `mm` with no arguments to open the interactive menu, then work through these
 5. **Create an alias.** Under **Manage Aliases**, choose **Create**, pick an address style, and choose the <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> to forward to.
 6. **Deploy.** Choose **Deploy** and paste a Cloudflare <Terminology title="The key that lets the CLI deploy to your account" to="/docs/reference/terminology#cloudflare-and-deploy">API token</Terminology> when asked.
 
-The same steps work as direct commands, except the Settings step, because settings have no direct command. Set `base_domain` in the menu's **Settings** or in `config.json` first, then run:
+The same steps work as direct commands:
 
 ```bash
+# Set your own email domain.
+npx mailmask settings edit --base-domain example.com
+
 # Remove the sample aliases, then swap the sample inbox for your real one.
-mm alias remove velvet-harbor-42
-mm alias remove trial-signup
-mm destination remove personal
-mm destination add personal you@example.com
+npx mailmask alias remove velvet-harbor-42
+npx mailmask alias remove trial-signup
+npx mailmask destination remove personal
+npx mailmask destination add personal you@example.com
 
 # Remove the sample notifiers.
-mm notifier remove apprise
-mm notifier remove discord
-mm notifier remove email
-mm notifier remove gotify
-mm notifier remove matrix
-mm notifier remove phone
-mm notifier remove reverse-proxy
-mm notifier remove pushover
-mm notifier remove slack
-mm notifier remove telegram
-mm notifier remove webhook
+npx mailmask notifier remove apprise
+npx mailmask notifier remove discord
+npx mailmask notifier remove email
+npx mailmask notifier remove gotify
+npx mailmask notifier remove matrix
+npx mailmask notifier remove phone
+npx mailmask notifier remove reverse-proxy
+npx mailmask notifier remove pushover
+npx mailmask notifier remove slack
+npx mailmask notifier remove telegram
+npx mailmask notifier remove webhook
 
 # Create a memorable alias that forwards to your inbox.
-mm alias add -d personal -l "Online shopping"
+npx mailmask alias add -d personal -l "Online shopping"
 
 # Give deploy your Cloudflare API token.
 export CLOUDFLARE_API_TOKEN=your-token
 
 # Validate, register the inbox, deploy, and add a routing rule for each alias.
-mm deploy
+npx mailmask deploy
 ```
 
-Use your real inbox in place of `you@example.com`. A direct `mm deploy` never prompts for a token, so it reads `CLOUDFLARE_API_TOKEN` from the environment or from the `.env` file in your config directory, as [Providing the Token](/docs/getting-started/deployment/#providing-the-token) explains.
+Use your real inbox in place of `you@example.com`. A direct `npx mailmask deploy` never prompts for a token, so it reads `CLOUDFLARE_API_TOKEN` from the `.env` in your worker folder, or from your shell when that file doesn't have it, as [Providing the Token](/docs/getting-started/deployment/#providing-the-token) explains.
 
 ## Verify Your Inbox
 
 On the first deploy, Cloudflare sends a verification email to each new <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>. Mail for an <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> can't reach that inbox until you click the link in that email.
 
 :::tip
-Run `mm deploy` again after verifying. The summary confirms that every <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> is verified and lists each <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> with its full address.
+Run `npx mailmask deploy` again after verifying. The summary confirms that every <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> is verified and lists each <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> with its full address.
 :::
 
 ## Send a Test Message

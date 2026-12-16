@@ -13,6 +13,8 @@ import type {
   Tests_Worker_Router_ResolveRoute_ForwardsAnActiveAliasToItsDestination_Decision,
   Tests_Worker_Router_ResolveRoute_IgnoresCaseAndStripsSubaddressTags_Decision,
   Tests_Worker_Router_ResolveRoute_RefusesDisabledExpiredAndForeignRecipients_Config,
+  Tests_Worker_Router_ResolveRoute_RejectsEveryRecipientWithoutACustomDomain_Config,
+  Tests_Worker_Router_ResolveRoute_RejectsEveryRecipientWithoutACustomDomain_SettingsWithoutDomain,
   Tests_Worker_Router_ResolveRoute_RejectsUnknownRecipientsAndRefusalsInsteadOfForwardingThem_Config,
   Tests_Worker_Router_ResolveRoute_SendsMailFromTheAliasInboxToAReplyAddressThroughTheAlias_Config,
 } from '../../types/tests/worker/router.test.d.ts';
@@ -198,6 +200,29 @@ describe('resolveRoute', () => {
     });
 
     expect(resolveRoute('old@mail.example.com', 'a@b.test', config, now)['action']).toBe('reject');
+
+    return;
+  });
+
+  it('rejects every recipient without a custom domain', () => {
+    const config: Tests_Worker_Router_ResolveRoute_RejectsEveryRecipientWithoutACustomDomain_Config = configSchema.parse({
+      ...baseConfig,
+      settings: {
+        ...baseConfig['settings'],
+        base_domain: '',
+      },
+    });
+
+    expect(resolveRoute('shop@', 'a@b.test', config, now)['reason']).toBe('Recipient domain is not handled by this Worker');
+
+    const settingsWithoutDomain: Tests_Worker_Router_ResolveRoute_RejectsEveryRecipientWithoutACustomDomain_SettingsWithoutDomain = { ...baseConfig['settings'] };
+
+    Reflect.deleteProperty(settingsWithoutDomain, 'base_domain');
+
+    expect(resolveRoute('shop@', 'a@b.test', configSchema.parse({
+      ...baseConfig,
+      settings: settingsWithoutDomain,
+    }), now)['reason']).toBe('Recipient domain is not handled by this Worker');
 
     return;
   });

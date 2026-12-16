@@ -28,7 +28,7 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 - Open **Email Routing** for the domain in the Cloudflare dashboard and go to **Settings**.
 - Under **DNS records**, select **Add missing records** so Cloudflare adds the MX and SPF records.
-- Run `mm deploy` again.
+- Run `npx mailmask deploy` again.
 
 ## Email Routing Is Not Set Up for the Subdomain
 
@@ -39,20 +39,53 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 **Solution**:
 
 - Open **Email Routing** for the apex domain, go to **Settings > Subdomains**, and add the subdomain so Cloudflare adds its records.
-- Wait for the records to propagate, which usually takes a few minutes, then run `mm deploy` again.
+- Wait for the records to propagate, which usually takes a few minutes, then run `npx mailmask deploy` again.
 
 ## API Token Is Missing Permissions
 
-**Symptom**: Deploy prints `API token is missing permissions` followed by a list such as `Zone > Zone Settings > Edit`.
+**Symptom**: Deploy prints `Cloudflare API token needs these permissions:` followed by a list such as `Zone > Zone Settings > Edit`.
 
 **Cause**: The <Terminology title="The key that lets the CLI deploy to your account" to="/docs/reference/terminology#cloudflare-and-deploy">API token</Terminology> can't reach one or more of the Cloudflare endpoints deploy calls, such as `Cloudflare API GET /zones/…/email/routing failed: 10000: Authentication error`.
 
 **Solution**:
 
-- Edit the token at [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens). Each listed entry names the policy (**Account** or **Zone**), the permission group to search for, and the box to tick.
+- Edit the token at [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens), or for an account API token under **Manage account > Account API tokens** in the Cloudflare dashboard. Each listed entry names the policy (**Account** or **Zone**), the permission group to search for, and the box to tick.
 - Tick **Edit** for each permission group. The check can't tell **Read** from **Edit**, so a read-only token passes it and fails later with a `Cloudflare API ... failed` error or `Worker deployment failed.`
 - Make sure the **Zone policy** includes the zone for your <Terminology title="The domain every alias lives on" to="/docs/reference/terminology#cloudflare-and-deploy">base domain</Terminology>.
 - See [Deployment](/docs/getting-started/deployment/#api-token-permissions) for the full list.
+
+## No workers.dev Subdomain Yet
+
+**Symptom**: Deploy without a `base_domain`, or `npx mailmask phone provider connect`, stops with `This Cloudflare account has no workers.dev subdomain yet`.
+
+**Cause**: No `workers.dev` subdomain is set up for this Cloudflare account yet, so the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology> has no address there.
+
+**Solution**:
+
+- Open the link the message ends with, `https://dash.cloudflare.com/<account-id>/workers/onboarding`, and pick a subdomain.
+- Run `npx mailmask deploy` again, which publishes the Worker and connects phone numbers.
+
+## CLOUDFLARE_ACCOUNT_ID Is Not Usable
+
+**Symptom**: Deploy without a `base_domain` stops with `CLOUDFLARE_ACCOUNT_ID is not a valid account ID` or `CLOUDFLARE_ACCOUNT_ID ending in "…" is not an account this API token can reach`.
+
+**Cause**: The value in the worker's `.env` or your shell is not 32 characters of `0-9` and `a-f`, or the API token has no access to that account.
+
+**Solution**:
+
+- Copy the account ID from the Cloudflare dashboard into the `.env` next to the active `config.json`, or remove the line to let deploy pick the account.
+- Or give the token access to that account at [dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens), or for an account API token under **Manage account > Account API tokens** in the Cloudflare dashboard.
+
+## Token Reaches Several Accounts
+
+**Symptom**: Deploy without a `base_domain` stops with `This API token can reach more than one Cloudflare account`.
+
+**Cause**: Without a base domain there is no zone to tell deploy which account to use.
+
+**Solution**:
+
+- Add `CLOUDFLARE_ACCOUNT_ID` with one of the listed IDs to the `.env` next to the active `config.json`, or export it in your shell.
+- Or choose **Deploy** in the `npx mailmask` menu, which asks you to pick the account.
 
 ## Custom Domain Belongs to Another Worker
 
@@ -62,20 +95,21 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Remove the host from the other Worker's custom domains in the Cloudflare dashboard, then run `mm deploy` again.
+- Remove the host from the other Worker's custom domains in the Cloudflare dashboard, then run `npx mailmask deploy` again.
 - Or pick a different `base_domain` for this <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>.
 
 ## No API Token Found
 
-**Symptom**: `mm deploy` fails with `No API token found` or says the token is invalid or expired.
+**Symptom**: `npx mailmask deploy` fails with `No API token found` or says the token is invalid or expired.
 
 **Cause**: The direct command doesn't prompt for a token; it reads `CLOUDFLARE_API_TOKEN` only.
 
 **Solution**:
 
-- Run `mm` and choose **Deploy** to set up a token interactively.
-- Or set `CLOUDFLARE_API_TOKEN` in your environment or in the `.env` file in your config directory.
-- If the token is in a project `.env`, check that no other `.env` sits in the working directory, since the CLI loads only the first one it finds.
+- Run `npx mailmask` and choose **Deploy** to set up a token interactively.
+- Or add `CLOUDFLARE_API_TOKEN` to the `.env` next to the active `config.json` (the error names the file), or export it in your shell.
+- A token in another folder's `.env`, such as the top-level `~/.config/mailmask/` folder, isn't used for a worker folder. Move it into the worker folder's `.env`. If the active `config.json` is in your project folder, the `.env` beside it is used.
+- Both user API tokens and account API tokens (**Manage account > Account API tokens**) work.
 
 ## Cloudflare Zone Not Found
 
@@ -96,7 +130,7 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Run `mm deploy` and read the destination warnings; click the verification link Cloudflare emailed to any unverified inbox.
+- Run `npx mailmask deploy` and read the destination warnings; click the verification link Cloudflare emailed to any unverified inbox.
 - Check your spam folder in the real inbox.
 - Read the deploy output for a `Left "…" alone because another Email Routing rule already handles it` warning, which means a rule you created by hand still owns that address.
 - Confirm the alias has a <Terminology title="Sends one alias's mail to Mailmask" to="/docs/reference/terminology#cloudflare-and-deploy">routing rule</Terminology> named `mailmask:` plus your Worker name under **Email Routing > Routing rules** that points at your <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>.
@@ -109,8 +143,8 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Check the spelling with `mm alias list`.
-- If you created or enabled the <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> recently, run `mm deploy`; changes only reach Cloudflare on deploy.
+- Check the spelling with `npx mailmask alias list`.
+- If you created or enabled the <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> recently, run `npx mailmask deploy`; changes only reach Cloudflare on deploy.
 - For `alias+tag@`, check that <Terminology title="alias+anything@ still reaches alias@" to="/docs/reference/terminology#aliases-and-mail-flow">subaddressing</Terminology> is on, since deploy then turns on Email Routing subaddressing so the tag matches the alias's rule.
 
 ## Sender Gets "Address not found"
@@ -121,7 +155,7 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Turn `subaddressing` back on and run `mm deploy`.
+- Turn `subaddressing` back on and run `npx mailmask deploy`.
 - Or turn off subaddressing under **Email Routing > Settings** in the Cloudflare dashboard, since deploy never turns it off for you.
 
 ## Sender Gets "Recipient domain is not handled by this Worker"
@@ -143,7 +177,7 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Disable or remove aliases you no longer use, then run `mm deploy` again.
+- Disable or remove aliases you no longer use, then run `npx mailmask deploy` again.
 - Remove routing rules you no longer need under **Email Routing > Routing rules**.
 
 ## Mail Is Refused Unexpectedly
@@ -154,7 +188,7 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Run `mm alias list` to see whether the <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> is expired, then use `mm alias expire <address> never`.
+- Run `npx mailmask alias list` to see whether the <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> is expired, then use `npx mailmask alias expire <address> never`.
 - For sender errors, compare the envelope sender shown in the refusal notification with the alias's rules. Rules don't look at the visible `From` header, and `*@shop.com` doesn't match `mail.shop.com`.
 - Deploy after any change.
 
@@ -166,8 +200,8 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Run `mm validate` and fix every reported problem.
-- Run `mm deploy` to publish the corrected <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology>.
+- Run `npx mailmask validate` and fix every reported problem.
+- Run `npx mailmask deploy` to publish the corrected <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology>.
 
 ## Notifications Are Not Arriving
 
@@ -177,8 +211,8 @@ Diagnose the most common deploy and delivery problems and get mail flowing to yo
 
 **Solution**:
 
-- Run `mm notifier list` and check that at least one notifier exists and that you deployed after adding it.
-- Run `mm notifier test <name>` for an HTTP notifier and fix any network or non-success HTTP response it reports.
+- Run `npx mailmask notifier list` and check that at least one notifier exists and that you deployed after adding it.
+- Run `npx mailmask notifier test <name>` for an HTTP notifier and fix any network or non-success HTTP response it reports.
 - From a repository clone, run `npm run tail` while triggering a refusal on a known alias, then look in `tail-logs.jsonl` for `Notifier "…" (…) failed:` lines. Use this live-refusal check for email notifiers too, because the CLI has no access to the deployed Worker's `send_email` binding.
 - Compare the notifier's fields with its [service setup steps](/docs/features/notifications/#supported-services), including recipient verification for email.
 - Check whether the service took longer than Mailmask's 10-second per-notifier timeout.

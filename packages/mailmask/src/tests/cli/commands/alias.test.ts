@@ -18,6 +18,7 @@ import {
   removeAlias,
   setAliasEnabled,
   setAliasExpiry,
+  updateAlias,
 } from '../../../cli/commands/alias.js';
 
 import type {
@@ -25,6 +26,8 @@ import type {
   Tests_Cli_Commands_Alias_AliasCommands_ConfigJson,
   Tests_Cli_Commands_Alias_AliasCommands_DisablesChangesExpiryOfAndRemovesAliases_Aliases,
   Tests_Cli_Commands_Alias_AliasCommands_RejectsDuplicatesAndUnknownDestinations_Options,
+  Tests_Cli_Commands_Alias_AliasCommands_UpdatesEveryAliasFieldAndValidatesChanges_Cleared,
+  Tests_Cli_Commands_Alias_AliasCommands_UpdatesEveryAliasFieldAndValidatesChanges_Updated,
   Tests_Cli_Commands_Alias_BaseConfig,
   Tests_Cli_Commands_Alias_GenerateAddress_GeneratesWordAndRandomStyles_RandomAddress,
   Tests_Cli_Commands_Alias_GenerateAddress_GeneratesWordAndRandomStyles_WordParts,
@@ -194,6 +197,84 @@ describe('alias commands', () => {
     expect(listAliases(testConfigPath)).toHaveLength(0);
 
     expect(() => removeAlias(testConfigPath, 'shop')).toThrow('does not exist');
+
+    return;
+  });
+
+  it('updates every alias field and validates changes', () => {
+    writeFileSync(testConfigPath, JSON.stringify({
+      ...baseConfig,
+      destinations: [
+        {
+          name: 'personal',
+          email: 'me@inbox.test',
+        },
+        {
+          name: 'work',
+          email: 'work@inbox.test',
+        },
+      ],
+    }, null, 2));
+
+    addAlias(testConfigPath, {
+      address: 'shop',
+      style: 'words',
+      destination: 'personal',
+      label: 'Old shop',
+      expires: undefined,
+      allowedSenders: undefined,
+      blockedSenders: undefined,
+    });
+
+    addAlias(testConfigPath, {
+      address: 'taken',
+      style: 'words',
+      destination: 'personal',
+      label: undefined,
+      expires: undefined,
+      allowedSenders: undefined,
+      blockedSenders: undefined,
+    });
+
+    const updated: Tests_Cli_Commands_Alias_AliasCommands_UpdatesEveryAliasFieldAndValidatesChanges_Updated = updateAlias(testConfigPath, 'shop', {
+      address: 'Store',
+      destination: 'work',
+      label: 'New store',
+      enabled: false,
+      expires: '2026-12-31',
+      allowedSenders: ['*@store.test'],
+      blockedSenders: ['spam@store.test'],
+    });
+
+    expect(updated).toStrictEqual({
+      address: 'store',
+      destination: 'work',
+      label: 'New store',
+      enabled: false,
+      expires_at: '2026-12-31T00:00:00.000Z',
+      allowed_senders: ['*@store.test'],
+      blocked_senders: ['spam@store.test'],
+    });
+
+    const cleared: Tests_Cli_Commands_Alias_AliasCommands_UpdatesEveryAliasFieldAndValidatesChanges_Cleared = updateAlias(testConfigPath, 'store', {
+      label: null,
+      expires: null,
+      allowedSenders: null,
+      blockedSenders: null,
+      enabled: true,
+    });
+
+    expect(cleared).toStrictEqual({
+      address: 'store',
+      destination: 'work',
+      enabled: true,
+    });
+
+    expect(() => updateAlias(testConfigPath, 'store', { address: 'taken' })).toThrow('already exists');
+
+    expect(() => updateAlias(testConfigPath, 'store', { destination: 'missing' })).toThrow('does not exist');
+
+    expect(() => updateAlias(testConfigPath, 'missing', { label: 'Nope' })).toThrow('does not exist');
 
     return;
   });

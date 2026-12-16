@@ -1,3 +1,22 @@
+import type { Lib_Schema_CloudflareEnvelope } from './lib/schema.d.ts';
+
+/**
+ * Shared - Cloudflare Api Response.
+ *
+ * @since 1.3.0
+ */
+export type Shared_CloudflareApiResponse_Ok = boolean;
+
+export type Shared_CloudflareApiResponse_Status = number;
+
+export type Shared_CloudflareApiResponse_Envelope = { [Key in keyof Lib_Schema_CloudflareEnvelope]: Lib_Schema_CloudflareEnvelope[Key] };
+
+export type Shared_CloudflareApiResponse = {
+  ok: Shared_CloudflareApiResponse_Ok;
+  status: Shared_CloudflareApiResponse_Status;
+  envelope: Shared_CloudflareApiResponse_Envelope;
+};
+
 /**
  * Shared - Cloudflare Catch All.
  *
@@ -121,6 +140,20 @@ export type Shared_CloudflareWorkerDomain = {
  * @since 1.2.0
  */
 export type Shared_CloudflareWorkersPlan = 'paid' | 'free' | 'unknown';
+
+/**
+ * Shared - Cloudflare Account.
+ *
+ * @since 1.3.0
+ */
+export type Shared_CloudflareAccount_Id = string;
+
+export type Shared_CloudflareAccount_Name = string;
+
+export type Shared_CloudflareAccount = {
+  id: Shared_CloudflareAccount_Id;
+  name: Shared_CloudflareAccount_Name;
+};
 
 /**
  * Shared - Cloudflare Zone.

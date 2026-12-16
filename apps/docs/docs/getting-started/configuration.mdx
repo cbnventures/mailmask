@@ -27,13 +27,18 @@ Describe your inboxes, aliases, and routing behavior in one `config.json` file t
 
 ## File Location
 
-The CLI looks for `config.json` in these locations, in order:
+You can target a specific file with `-c, --config <path>` (`--config` on `phone search`) or a named worker folder with `-w, --worker <name>`. Put `-w`/`-c` right after `mailmask` or at the end; between a group and its subcommand they're rejected. For example, `npx mailmask -w client-a alias list` and `npx mailmask alias list -w client-a` both work, but `npx mailmask alias -w client-a list` doesn't. Without those flags, the CLI looks for `config.json` in these locations, in order:
 
 1. The current working directory.
 2. The project root, meaning the nearest folder at or above the working directory whose `package.json` declares workspaces (or else the nearest folder with a `package.json`).
-3. Your platform config directory (for example `~/.config/mailmask/` on Linux).
+3. The top-level `~/.config/mailmask/` folder (your platform's config folder on Windows), for older single-worker configs.
+4. Named worker folders inside your platform config directory (for example `~/.config/mailmask/default/` or `~/.config/mailmask/client-a/`).
 
-If none exists, the CLI copies the bundled starter template into the platform config directory. When several files are found, the interactive menu asks which one to use, while direct commands always use the first one in this order.
+If none exists, the CLI copies the bundled starter template into the `default` worker folder (`~/.config/mailmask/default/config.json`) and prints the path. A `--worker` name with no folder stops with `Worker folder "<name>" does not exist.` and points to `npx mailmask worker list`. When several configs are found, the interactive menu asks which one to use (or lets you create a new worker folder), while direct commands use the first match unless you pass `-c/--config` or `-w/--worker`.
+
+Secrets live in a `.env` file in the same folder as the active `config.json`, and `CLOUDFLARE_API_TOKEN` and, for a deploy without a base domain, `CLOUDFLARE_ACCOUNT_ID` are the only keys the CLI reads from it. The `.env` next to the active `config.json` wins; a shell variable is used only when that `.env` doesn't have the key. The CLI reads no other `.env`, so if the active `config.json` is in your project folder, the `.env` beside it is used. Wrangler runs in the worker folder too, so a `.env` or `.env.local` in the folder you run `npx mailmask` from is never loaded. When the CLI reads a key that the worker's `.env` lacks but the `.env` in the top-level `~/.config/mailmask/` folder still holds, it prints one reminder line for that key with both paths (never the value), so you can move it. The CLI ignores `NODE_*` keys, such as `NODE_OPTIONS`, in a worker `.env` when loading it, and prints a one-line notice naming each one. Worker folders the CLI creates are readable only by you. Renaming, deleting, or migrating a worker folder moves or removes its `.env` with its `config.json`.
+
+If you have an older config directly inside the top-level `~/.config/mailmask/` folder, run `npx mailmask worker migrate` (or choose **Manage Worker Folders > Move Old Config Files into a Worker Folder** in the interactive menu) to move `config.json`, `.env`, `wrangler.toml`, and `.wrangler/` into `~/.config/mailmask/default/` (or a custom folder name). If that folder already has a `config.json` or a `.env`, nothing moves: all four stay in the top-level folder and the CLI says which file was in the way, so a `config.json` never ends up apart from its `.env`.
 
 The starter template is sample data: a `personal` <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> for `you@example.com`, two aliases and two phone aliases that forward to it, placeholder Telnyx and Plivo accounts, one placeholder for every supported notifier type, and a sample `base_domain`. Replace or remove all sample entries, and set `base_domain` to your own apex domain or Email Routing subdomain, before the first deploy, as the [Quick Start](/docs/getting-started/quick-start/#first-time-setup) shows.
 
@@ -166,13 +171,13 @@ Each <Terminology title="A rented number that forwards its texts to you" to="/do
 
 ## Settings
 
-| Field               | Description                                                                                                                                                                |
-|---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `worker_name`       | Name of the Cloudflare Worker. Lowercase letters and numbers, with hyphens only between them.                                                                              |
-| `base_domain`       | The domain every alias lives on: your zone's apex, such as `example.com`, or a subdomain set up in Email Routing, such as `mail.example.com`.                              |
-| `subaddressing`     | When `true`, `alias+tag@` is treated as `alias@`, and deploy turns on Email Routing subaddressing so the tag matches the alias's rule.                                     |
-| `add_alias_headers` | When `true`, forwarded mail carries `X-Mailmask-Alias` and `X-Mailmask-Label` headers.                                                                                     |
-| `send_from_aliases` | Optional. When `true`, you can send and reply from your aliases, as [Sending From Aliases](/docs/features/sending-from-aliases/) explains. Left out, aliases only receive. |
+| Field               | Description                                                                                                                                                                                                                                                                                                                               |
+|---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `worker_name`       | Name of the Cloudflare Worker. Lowercase letters and numbers, with hyphens only between them.                                                                                                                                                                                                                                             |
+| `base_domain`       | The domain every alias lives on: your zone's apex, such as `example.com`, or a subdomain set up in Email Routing, such as `mail.example.com`. Leave it out or set it to `""` to deploy to `workers.dev`; email aliases stay inactive until it is set ([Deployment](/docs/getting-started/deployment/#deploying-without-a-custom-domain)). |
+| `subaddressing`     | When `true`, `alias+tag@` is treated as `alias@`, and deploy turns on Email Routing subaddressing so the tag matches the alias's rule.                                                                                                                                                                                                    |
+| `add_alias_headers` | When `true`, forwarded mail carries `X-Mailmask-Alias` and `X-Mailmask-Label` headers.                                                                                                                                                                                                                                                    |
+| `send_from_aliases` | Optional. When `true`, you can send and reply from your aliases, as [Sending From Aliases](/docs/features/sending-from-aliases/) explains. Left out, aliases only receive.                                                                                                                                                                |
 
 The interactive **Settings** menu edits every field. Mail to addresses that are not aliases is rejected by Cloudflare, as [Unknown Addresses](/docs/features/unknown-addresses/) explains, so there is no setting for it.
 
@@ -212,7 +217,7 @@ Notifier tokens, phone provider keys, webhook URLs, and other credentials are st
 
 ## Validation
 
-`mm validate` checks the file against the schema and these cross-references:
+`npx mailmask validate` checks the file against the schema and these cross-references:
 
 - Every <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology> points to a <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology> that exists.
 - No two destinations share a name, and no two aliases share an address.
@@ -226,7 +231,7 @@ Deploy runs the same validation and stops if the file is invalid, so nothing bro
 
 ## Applying Changes
 
-Alias and setting changes take effect on the next deploy, because the <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> ships with the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>. Every CLI command that changes the file reminds you to run `mm deploy`.
+Alias and setting changes take effect on the next deploy, because the <Terminology title="The one file that holds every alias and setting" to="/docs/reference/terminology#cloudflare-and-deploy">config</Terminology> ships with the <Terminology title="Mailmask itself, running on your Cloudflare account" to="/docs/reference/terminology#cloudflare-and-deploy">Worker</Terminology>. Every CLI command that changes the file reminds you to run `npx mailmask deploy`.
 
 :::info
 Every CLI save rewrites the whole file: destinations, aliases, phone providers, and phone aliases are sorted, keys are put in a fixed order, and unknown top-level keys are dropped. Unknown keys inside a <Terminology title="Your real inbox, where an alias's mail ends up" to="/docs/reference/terminology#aliases-and-mail-flow">destination</Terminology>, <Terminology title="A stand-in address; mail still lands in your real inbox" to="/docs/reference/terminology#aliases-and-mail-flow">alias</Terminology>, notifier, or the settings fail validation instead.

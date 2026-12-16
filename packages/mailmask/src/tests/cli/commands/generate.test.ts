@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import {
@@ -27,7 +27,14 @@ import type {
   Tests_Cli_Commands_Generate_GenerateWranglerToml_ResolvesTheWorkerImportFromASymlinkedConfigFolder_ImportPath,
   Tests_Cli_Commands_Generate_GenerateWranglerToml_ResolvesTheWorkerImportFromASymlinkedConfigFolder_LinkedDir,
   Tests_Cli_Commands_Generate_GenerateWranglerToml_ResolvesTheWorkerImportFromASymlinkedConfigFolder_RealDir,
+  Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_ConfigPath,
+  Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_SampleConfig,
+  Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_Settings,
+  Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_Toml,
   Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesNextToTheConfigFileByDefault_ConfigPath,
+  Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_BundleConfigPath,
+  Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_BundleDir,
+  Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_PreviousInode,
   Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheConfigAndAnEntryThatImportsTheWorker_BundledConfig,
   Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheConfigAndAnEntryThatImportsTheWorker_BundleDir,
   Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheConfigAndAnEntryThatImportsTheWorker_Entry,
@@ -105,6 +112,63 @@ describe('generateWranglerToml', () => {
     const toml: Tests_Cli_Commands_Generate_GenerateWranglerToml_LimitsTheBindingToNotifierAddressesWithoutSendingFromAliases_Toml = readFileSync(join(outputDir, 'wrangler.toml'), 'utf-8');
 
     expect(toml).toContain('allowed_destination_addresses = ["you@example.com"]');
+
+    return;
+  });
+
+  it('serves the workers dev address without a custom domain', () => {
+    const configPath: Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_ConfigPath = join(outputDir, 'config.json');
+    const sampleConfig: Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_SampleConfig = configSchema.parse(loadConfig(sampleConfigPath));
+    const settings: Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_Settings = { ...sampleConfig['settings'] };
+
+    Reflect.deleteProperty(settings, 'base_domain');
+
+    mkdirSync(outputDir, { recursive: true });
+
+    writeFileSync(configPath, JSON.stringify({
+      ...sampleConfig,
+      settings: {
+        ...settings,
+        send_from_aliases: true,
+      },
+    }));
+
+    generateWranglerToml(configPath, join(outputDir, 'wrangler.toml'), 'account-123');
+
+    const toml: Tests_Cli_Commands_Generate_GenerateWranglerToml_ServesTheWorkersDevAddressWithoutACustomDomain_Toml = readFileSync(join(outputDir, 'wrangler.toml'), 'utf-8');
+
+    expect(toml).toContain('workers_dev = true');
+
+    expect(toml).not.toContain('preview_urls');
+
+    expect(toml).not.toContain('[[send_email]]');
+
+    expect(toml).not.toContain('undefined');
+
+    return;
+  });
+
+  it('writes the bundled config readable only by its owner', () => {
+    const bundleDir: Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_BundleDir = join(outputDir, '.wrangler', 'mailmask');
+    const bundleConfigPath: Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_BundleConfigPath = join(bundleDir, 'config.json');
+
+    mkdirSync(bundleDir, { recursive: true });
+    writeFileSync(bundleConfigPath, '{}\n', { mode: parseInt('644', 8) });
+
+    chmodSync(bundleConfigPath, parseInt('644', 8));
+
+    const previousInode: Tests_Cli_Commands_Generate_GenerateWranglerToml_WritesTheBundledConfigReadableOnlyByItsOwner_PreviousInode = statSync(bundleConfigPath)['ino'];
+
+    generateWranglerToml(sampleConfigPath, join(outputDir, 'wrangler.toml'));
+
+    // A new inode shows the file was replaced by renaming a temporary file, not rewritten in place.
+    expect(statSync(bundleConfigPath)['ino']).not.toBe(previousInode);
+
+    expect(readdirSync(bundleDir).filter((entry) => entry.endsWith('.tmp') === true)).toEqual([]);
+
+    if (process.platform !== 'win32') {
+      expect(statSync(bundleConfigPath)['mode'] % parseInt('1000', 8)).toBe(parseInt('600', 8));
+    }
 
     return;
   });

@@ -54,16 +54,16 @@ Add any number of notifiers to `notifiers`. Every entry needs a unique `name` an
 | `telegram`           | Telegram Bot API                                   |
 | `webhook`            | Mailmask's versioned JSON payload with bearer auth |
 
-Run `mm deploy` after adding, changing, or removing a notifier. The config and generated `.wrangler/mailmask/config.json` contain notifier credentials, so keep both out of version control.
+Run `npx mailmask deploy` after adding, changing, or removing a notifier. The config and generated `.wrangler/mailmask/config.json` contain notifier credentials, so keep both out of version control.
 
 ## Apprise
 
 1. Run an [Apprise API](https://github.com/caronc/apprise-api) server and create a persistent configuration key, or prepare one or more Apprise notification URLs.
 2. Add the notifier with its HTTPS notification endpoint. Pass `--urls` only when the endpoint should receive notification URLs in the request.
-3. Run `mm notifier test apprise`, then deploy.
+3. Run `npx mailmask notifier test apprise`, then deploy.
 
 ```bash
-mm notifier add-apprise apprise \
+npx mailmask notifier add-apprise apprise \
   --url https://apprise.example.com/notify/mailmask \
   --urls 'discord://webhook-id/webhook-token'
 ```
@@ -76,9 +76,9 @@ The config fields are `url` and optional `urls`. Mailmask posts Apprise's JSON f
 2. Add it, test it, and deploy.
 
 ```bash
-mm notifier add-discord discord \
+npx mailmask notifier add-discord discord \
   --webhook-url https://discord.com/api/webhooks/webhook-id/webhook-token
-mm notifier test discord
+npx mailmask notifier test discord
 ```
 
 The config field is `webhook_url`. Mailmask posts a Discord `embeds` array containing the title, message, color, and occurrence timestamp.
@@ -88,11 +88,11 @@ The config field is `webhook_url`. Mailmask posts a Discord `embeds` array conta
 Email notifications use Cloudflare's `send_email` binding. A Worker cannot open an SMTP connection, so Mailmask does not accept SMTP hosts, usernames, or passwords.
 
 1. Onboard the sender's domain in Cloudflare Email Sending. The `from` address must use that domain.
-2. Add the recipient as a verified Cloudflare Email Routing destination. `mm deploy` registers a new `to` address and reports that its verification is pending; click the link Cloudflare sends before relying on it.
+2. Add the recipient as a verified Cloudflare Email Routing destination. `npx mailmask deploy` registers a new `to` address and reports that its verification is pending; click the link Cloudflare sends before relying on it.
 3. Add the notifier and deploy. Mailmask generates a `MAILMASK_EMAIL` binding whose `allowed_destination_addresses` contains every configured email-notifier recipient.
 
 ```bash
-mm notifier add-email email \
+npx mailmask notifier add-email email \
   --from mailmask@example.com \
   --to owner@example.net
 ```
@@ -100,7 +100,7 @@ mm notifier add-email email \
 The config fields are `from` and `to`. Mailmask sends a structured plain-text message through the binding.
 
 :::warning
-`mm notifier test email` cannot send a message because the local Node.js CLI has no access to a deployed Worker's Cloudflare binding. The command reports this limitation instead of pretending that delivery succeeded. Verify the sender domain, recipient, generated binding, and a real refusal after deployment.
+`npx mailmask notifier test email` cannot send a message because the local Node.js CLI has no access to a deployed Worker's Cloudflare binding. The command reports this limitation instead of pretending that delivery succeeded. Verify the sender domain, recipient, generated binding, and a real refusal after deployment.
 :::
 
 ## Gotify
@@ -109,10 +109,10 @@ The config fields are `from` and `to`. Mailmask sends a structured plain-text me
 2. Add the server and token, test the notifier, and deploy.
 
 ```bash
-mm notifier add-gotify gotify \
+npx mailmask notifier add-gotify gotify \
   --url https://gotify.example.com \
   --token application-token
-mm notifier test gotify
+npx mailmask notifier test gotify
 ```
 
 The config fields are `url` and `token`. Mailmask posts `title`, `message`, and numeric `priority` to the server's `/message` endpoint with the token in `X-Gotify-Key`.
@@ -124,11 +124,11 @@ The config fields are `url` and `token`. Mailmask posts `title`, `message`, and 
 3. Add the homeserver, room, and token, then test and deploy.
 
 ```bash
-mm notifier add-matrix matrix \
+npx mailmask notifier add-matrix matrix \
   --homeserver-url https://matrix.example.com \
   --room-id '!room-id:example.com' \
   --access-token access-token
-mm notifier test matrix
+npx mailmask notifier test matrix
 ```
 
 The config fields are `homeserver_url`, `room_id`, and `access_token`. Mailmask sends an `m.text` event with a unique transaction ID and bearer authentication.
@@ -139,11 +139,11 @@ The config fields are `homeserver_url`, `room_id`, and `access_token`. Mailmask 
 2. Add the notifier, test it, and deploy.
 
 ```bash
-mm notifier add-ntfy phone \
+npx mailmask notifier add-ntfy phone \
   --server https://ntfy.example.com \
   --topic mailmask \
   --token tk_yourtoken
-mm notifier test phone
+npx mailmask notifier test phone
 ```
 
 The ntfy notifier takes `server`, `topic`, and an ntfy `token` beginning with `tk_`. Mailmask posts ntfy's JSON fields `topic`, `title`, `message`, `priority`, and `tags` with bearer authentication.
@@ -155,10 +155,10 @@ The ntfy notifier takes `server`, `topic`, and an ntfy `token` beginning with `t
 3. Add the notifier, test it, and deploy.
 
 ```bash
-mm notifier add-reverse-proxy reverse-proxy \
+npx mailmask notifier add-reverse-proxy reverse-proxy \
   --url https://mailmask.ntfy.example.com \
   --token optional-context-token
-mm notifier test reverse-proxy
+npx mailmask notifier test reverse-proxy
 ```
 
 The notifier takes a `url` and an optional `token`. Mailmask sends the [versioned Mailmask payload](#versioned-mailmask-payload) with `Content-Type: application/json` and optional bearer authentication.
@@ -176,10 +176,10 @@ Upgrading from Mailmask 0.0.1: it sent Reverse Proxy for ntfy plain text with `T
 3. Add the notifier, test it, and deploy.
 
 ```bash
-mm notifier add-pushover pushover \
+npx mailmask notifier add-pushover pushover \
   --user-key user-or-group-key \
   --app-token application-api-token
-mm notifier test pushover
+npx mailmask notifier test pushover
 ```
 
 The config fields are `user_key` and `app_token`. Mailmask posts Pushover's `user`, `token`, `title`, `message`, and `priority` fields.
@@ -190,9 +190,9 @@ The config fields are `user_key` and `app_token`. Mailmask posts Pushover's `use
 2. Add it, test it, and deploy.
 
 ```bash
-mm notifier add-slack slack \
+npx mailmask notifier add-slack slack \
   --webhook-url https://hooks.slack.com/services/workspace/channel/secret
-mm notifier test slack
+npx mailmask notifier test slack
 ```
 
 The config field is `webhook_url`. Mailmask posts Slack's `text` field and escapes `&`, `<`, and `>` before Slack formats the message.
@@ -204,10 +204,10 @@ The config field is `webhook_url`. Mailmask posts Slack's `text` field and escap
 3. Add the notifier, test it, and deploy.
 
 ```bash
-mm notifier add-telegram telegram \
+npx mailmask notifier add-telegram telegram \
   --bot-token bot-token \
   --chat-id -1001234567890
-mm notifier test telegram
+npx mailmask notifier test telegram
 ```
 
 The config fields are `bot_token` and `chat_id`. Mailmask calls the Bot API's `sendMessage` method with `chat_id`, `text`, and disabled link previews.
@@ -217,10 +217,10 @@ The config fields are `bot_token` and `chat_id`. Mailmask calls the Bot API's `s
 Use a webhook when a service or automation can consume Mailmask's own contract directly.
 
 ```bash
-mm notifier add-webhook automation \
+npx mailmask notifier add-webhook automation \
   --url https://notifications.example.com/mailmask \
   --token optional-bearer-token
-mm notifier test automation
+npx mailmask notifier test automation
 ```
 
 The config fields are `url` and optional `token`. Mailmask posts the [versioned payload](#versioned-mailmask-payload) as JSON and sends the token as `Authorization: Bearer <token>` when present.

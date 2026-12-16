@@ -33,6 +33,18 @@ import type {
   Cli_Commands_PhoneProvider_RemovePhoneProvider_PhoneProviders,
   Cli_Commands_PhoneProvider_RemovePhoneProvider_ReferencingNumbers,
   Cli_Commands_PhoneProvider_RemovePhoneProvider_Returns,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_Candidate,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_Config,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_ConfigPath,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_DestinationCountries,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_ExistingProvider,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_Name,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_NextName,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_Parsed,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_PhoneProviders,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_ProviderIndex,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_Returns,
+  Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates,
 } from '../../types/cli/commands/phone-provider.d.ts';
 
 /**
@@ -195,6 +207,109 @@ function findPhoneProvider(configPath: Cli_Commands_PhoneProvider_FindPhoneProvi
   return provider;
 }
 
+/**
+ * CLI - Commands - Phone Provider - Update Phone Provider.
+ *
+ * Updates a phone provider's name or credentials. Renaming a provider cascades
+ * the new name to every phone alias referencing it, while preserving provider IDs.
+ *
+ * @param {Cli_Commands_PhoneProvider_UpdatePhoneProvider_ConfigPath} configPath - Config path.
+ * @param {Cli_Commands_PhoneProvider_UpdatePhoneProvider_Name}       name       - Name.
+ * @param {Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates}    updates    - Updates.
+ *
+ * @returns {Cli_Commands_PhoneProvider_UpdatePhoneProvider_Returns}
+ *
+ * @since 1.3.0
+ */
+function updatePhoneProvider(configPath: Cli_Commands_PhoneProvider_UpdatePhoneProvider_ConfigPath, name: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Name, updates: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Updates): Cli_Commands_PhoneProvider_UpdatePhoneProvider_Returns {
+  const config: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Config = configSchema.parse(loadConfig(configPath));
+  const phoneProviders: Cli_Commands_PhoneProvider_UpdatePhoneProvider_PhoneProviders = config['phone_providers'] ?? [];
+  const providerIndex: Cli_Commands_PhoneProvider_UpdatePhoneProvider_ProviderIndex = phoneProviders.findIndex((phoneProvider) => phoneProvider['name'] === name);
+  const existingProvider: Cli_Commands_PhoneProvider_UpdatePhoneProvider_ExistingProvider = phoneProviders[providerIndex];
+
+  if (providerIndex === -1 || existingProvider === undefined) {
+    throw new Error(`Phone provider "${name}" does not exist.`);
+  }
+
+  const nextName: Cli_Commands_PhoneProvider_UpdatePhoneProvider_NextName = (updates['name'] !== undefined) ? updates['name'].trim() : existingProvider['name'];
+  const candidate: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Candidate = {
+    ...existingProvider,
+    name: nextName,
+  };
+
+  if (existingProvider['type'] === 'telnyx') {
+    if (updates['api_key'] !== undefined) {
+      Reflect.set(candidate, 'api_key', updates['api_key'].trim());
+    }
+
+    if (updates['public_key'] !== undefined) {
+      Reflect.set(candidate, 'public_key', updates['public_key'].trim());
+    }
+
+    if (updates['destination_countries'] === null) {
+      Reflect.deleteProperty(candidate, 'destination_countries');
+    } else if (updates['destination_countries'] !== undefined) {
+      const destinationCountries: Cli_Commands_PhoneProvider_UpdatePhoneProvider_DestinationCountries = updates['destination_countries'].map((country) => country.trim().toUpperCase()).filter((country) => country !== '');
+
+      if (destinationCountries.length === 0) {
+        Reflect.deleteProperty(candidate, 'destination_countries');
+      } else {
+        Reflect.set(candidate, 'destination_countries', destinationCountries);
+      }
+    }
+
+    if (updates['auth_id'] !== undefined) {
+      Reflect.set(candidate, 'auth_id', updates['auth_id']);
+    }
+
+    if (updates['auth_token'] !== undefined) {
+      Reflect.set(candidate, 'auth_token', updates['auth_token']);
+    }
+  } else {
+    if (updates['auth_id'] !== undefined) {
+      Reflect.set(candidate, 'auth_id', updates['auth_id'].trim());
+    }
+
+    if (updates['auth_token'] !== undefined) {
+      Reflect.set(candidate, 'auth_token', updates['auth_token'].trim());
+    }
+
+    if (updates['api_key'] !== undefined) {
+      Reflect.set(candidate, 'api_key', updates['api_key']);
+    }
+
+    if (updates['public_key'] !== undefined) {
+      Reflect.set(candidate, 'public_key', updates['public_key']);
+    }
+
+    if (updates['destination_countries'] !== undefined) {
+      Reflect.set(candidate, 'destination_countries', updates['destination_countries']);
+    }
+  }
+
+  const parsed: Cli_Commands_PhoneProvider_UpdatePhoneProvider_Parsed = phoneProviderSchema.parse(candidate);
+
+  if (parsed['name'] !== existingProvider['name'] && phoneProviders.some((phoneProvider) => phoneProvider['name'] === parsed['name']) === true) {
+    throw new Error(`Phone provider "${parsed['name']}" already exists.`);
+  }
+
+  phoneProviders.splice(providerIndex, 1, parsed);
+
+  Reflect.set(config, 'phone_providers', phoneProviders);
+
+  if (parsed['name'] !== existingProvider['name']) {
+    for (const phoneAlias of config['phone_aliases'] ?? []) {
+      if (phoneAlias['provider'] === existingProvider['name']) {
+        Reflect.set(phoneAlias, 'provider', parsed['name']);
+      }
+    }
+  }
+
+  saveConfig(configPath, config);
+
+  return parsed;
+}
+
 export {
   addPhoneProvider,
   checkPhoneProvider,
@@ -202,4 +317,5 @@ export {
   findPhoneProvider,
   listPhoneProviders,
   removePhoneProvider,
+  updatePhoneProvider,
 };

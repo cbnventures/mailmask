@@ -119,7 +119,7 @@ export type Lib_Schema_PhoneProviderConfig = Lib_Schema_PlivoProviderConfig | Li
 
 export type Lib_Schema_SettingsConfigWorkerName = string;
 
-export type Lib_Schema_SettingsConfigBaseDomain = string;
+export type Lib_Schema_SettingsConfigBaseDomain = string | undefined;
 
 export type Lib_Schema_SettingsConfigSubaddressing = boolean;
 
@@ -129,7 +129,7 @@ export type Lib_Schema_SettingsConfigSendFromAliases = boolean | undefined;
 
 export type Lib_Schema_SettingsConfig = {
   worker_name: Lib_Schema_SettingsConfigWorkerName;
-  base_domain: Lib_Schema_SettingsConfigBaseDomain;
+  base_domain?: Lib_Schema_SettingsConfigBaseDomain;
   subaddressing: Lib_Schema_SettingsConfigSubaddressing;
   add_alias_headers: Lib_Schema_SettingsConfigAddAliasHeaders;
   send_from_aliases?: Lib_Schema_SettingsConfigSendFromAliases;
@@ -338,10 +338,19 @@ export type Lib_Schema_CloudflareEnvelopeErrors = Lib_Schema_CloudflareEnvelopeE
 
 export type Lib_Schema_CloudflareEnvelopeResult = unknown;
 
+export type Lib_Schema_CloudflareEnvelopeResultInfoTotalPages = number | undefined;
+
+export type Lib_Schema_CloudflareEnvelopeResultInfo = {
+  total_pages?: Lib_Schema_CloudflareEnvelopeResultInfoTotalPages;
+};
+
+export type Lib_Schema_CloudflareEnvelopeResultInfoField = Lib_Schema_CloudflareEnvelopeResultInfo | null | undefined;
+
 export type Lib_Schema_CloudflareEnvelope = {
   success: Lib_Schema_CloudflareEnvelopeSuccess;
   errors?: Lib_Schema_CloudflareEnvelopeErrors;
   result?: Lib_Schema_CloudflareEnvelopeResult;
+  result_info?: Lib_Schema_CloudflareEnvelopeResultInfoField;
 };
 
 export type Lib_Schema_CloudflareZoneId = string;
@@ -510,6 +519,29 @@ export type Lib_Schema_CloudflareSubscription = {
 };
 
 export type Lib_Schema_CloudflareSubscriptions = Lib_Schema_CloudflareSubscription[];
+
+export type Lib_Schema_CloudflareAccountId = string;
+
+export type Lib_Schema_CloudflareAccountName = string;
+
+export type Lib_Schema_CloudflareAccount = {
+  id: Lib_Schema_CloudflareAccountId;
+  name: Lib_Schema_CloudflareAccountName;
+};
+
+export type Lib_Schema_CloudflareAccounts = Lib_Schema_CloudflareAccount[];
+
+export type Lib_Schema_CloudflareTokenVerifyStatus = string;
+
+export type Lib_Schema_CloudflareTokenVerify = {
+  status: Lib_Schema_CloudflareTokenVerifyStatus;
+};
+
+export type Lib_Schema_CloudflareWorkersSubdomainSubdomain = string;
+
+export type Lib_Schema_CloudflareWorkersSubdomain = {
+  subdomain: Lib_Schema_CloudflareWorkersSubdomainSubdomain;
+};
 
 export type Lib_Schema_DnsOverHttpsAnswerStatus = number;
 
