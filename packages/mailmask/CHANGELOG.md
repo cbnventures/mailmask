@@ -1,5 +1,10 @@
 # mailmask
 
+## 1.3.1 - 2026-12-17
+
+### UPDATED
+- Nova and Docusaurus Preset Nova to 0.66.0, picking up CookieGate v2 embedded privacy policy pass-through support in the documentation preset.
+
 ## 1.3.0 - 2026-12-16
 
 ### UPDATED
