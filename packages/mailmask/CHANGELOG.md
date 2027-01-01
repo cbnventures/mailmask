@@ -1,5 +1,10 @@
 # mailmask
 
+## 1.3.5 - 2027-01-01
+
+### UPDATED
+- Nova and Docusaurus Preset Nova to 0.71.1.
+
 ## 1.3.4 - 2026-12-26
 
 ### UPDATED
